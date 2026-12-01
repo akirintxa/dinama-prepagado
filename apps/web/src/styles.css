@@ -29,8 +29,9 @@
   --c2: #2f6fc4;
   --c3: #f5a623;
   --c4: #7e5bd0;
-  --display: 'Manrope', 'Segoe UI', system-ui, sans-serif;
-  --body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --display: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --shadow: 0 1px 2px rgba(16, 40, 28, 0.05), 0 4px 14px rgba(16, 40, 28, 0.04);
 }
 @media (prefers-color-scheme: dark) {
@@ -301,9 +302,10 @@ textarea {
   font-size: 12px;
 }
 .kpi .v {
-  font-family: var(--display);
-  font-size: 26px;
-  font-weight: 600;
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   margin: 4px 0 2px;
 }
 .kpi .s {
@@ -723,8 +725,9 @@ textarea {
   gap: 12px;
 }
 .totals .big {
-  font-family: var(--display);
-  font-weight: 600;
+  font-family: var(--mono);
+  letter-spacing: -0.02em;
+  font-weight: 700;
   font-size: 18px;
   border-top: 1px solid var(--line);
   padding-top: 8px;
