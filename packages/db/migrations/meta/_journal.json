@@ -8,6 +8,20 @@
       "when": 1794451476351,
       "tag": "0000_sparkling_stardust",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1796122852694,
+      "tag": "0001_open_risque",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796122858358,
+      "tag": "0002_ledger_inmutable",
+      "breakpoints": true
     }
   ]
 }

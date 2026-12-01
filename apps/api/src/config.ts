@@ -1,0 +1,29 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  DATABASE_URL: z.string().min(1),
+  REDIS_URL: z.string().default('redis://127.0.0.1:6379'),
+  PORT: z.coerce.number().default(3000),
+  APP_BASE_URL: z.string().default('http://localhost:5173'),
+  /** Llave AES-256-GCM (64 caracteres hex) para cifrar las API keys de Dinama. */
+  SECRET_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'SECRET_ENCRYPTION_KEY debe tener 64 caracteres hexadecimales'),
+  SMTP_HOST: z.string().default('127.0.0.1'),
+  SMTP_PORT: z.coerce.number().default(1025),
+  MAIL_FROM: z.string().default('Dinama Prepago <no-responder@dinama.local>'),
+  SUPPORT_EMAIL: z.string().default('pmtester2022@gmail.com'),
+  BCV_API_URL: z.string().default('https://ve.dolarapi.com/v1/dolares/oficial'),
+  SESSION_IDLE_MINUTES: z.coerce.number().default(30),
+});
+
+export type Config = z.infer<typeof schema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = schema.safeParse(env);
+  if (!parsed.success) {
+    const detail = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Configuración inválida: ${detail}`);
+  }
+  return parsed.data;
+}

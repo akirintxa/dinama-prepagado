@@ -12,7 +12,11 @@ services:
       MYSQL_USER: ${MYSQL_USER:-dinama}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dinama_dev_pw}
       TZ: America/Caracas
-    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_0900_ai_ci']
+    command:
+      - '--character-set-server=utf8mb4'
+      - '--collation-server=utf8mb4_0900_ai_ci'
+      # Necesario para crear los triggers del ledger con el usuario de la aplicación.
+      - '--log-bin-trust-function-creators=1'
     ports:
       - '127.0.0.1:${MYSQL_PORT:-3306}:3306'
     volumes:
