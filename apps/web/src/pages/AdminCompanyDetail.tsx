@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { get, patch, type Balance, type Company } from '../api';
-import { fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
+import { decText, fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
 import { useMe } from '../auth';
 import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
 import { UserManager } from './UserManager';
@@ -42,7 +42,11 @@ export function AdminCompanyDetail() {
   }, [c]);
   const save = useAction(() => {
     const { apiKey, ...rest } = form;
-    return patch(`/api/admin/companies/${id}`, { ...rest, ...(apiKey ? { apiKey } : {}) });
+    return patch(`/api/admin/companies/${id}`, {
+      ...rest,
+      overdraftLimitBs: decText(rest.overdraftLimitBs),
+      ...(apiKey ? { apiKey } : {}),
+    });
   }, [['company', id], ['companies']]);
   const toggle = useAction(
     () => patch(`/api/admin/companies/${id}`, { active: !c?.active }),

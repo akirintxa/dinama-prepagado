@@ -21,6 +21,7 @@ export async function api<T = unknown>(method: string, url: string, body?: unkno
     error?: { code?: string; message?: string };
   };
   if (!res.ok) {
+    if (res.status === 403) window.dispatchEvent(new Event('dinama:forbidden'));
     const { code, message, ...extra } = (data.error ?? {}) as Record<string, unknown>;
     throw new ApiError(
       res.status,

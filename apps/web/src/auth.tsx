@@ -12,7 +12,8 @@ export function useMe() {
         throw err;
       }
     },
-    staleTime: 60_000,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 }

@@ -7,6 +7,11 @@ export const fmtBs = (v: string | null | undefined) =>
   v == null ? '—' : `Bs ${bs.format(Number(v))}`;
 export const fmtUsd = (v: string | null | undefined) =>
   v == null ? '—' : `USD ${usd.format(Number(v))}`;
+/** Acepta montos escritos a la venezolana (925,35 o 1.234,50) y los envía como texto con punto decimal. */
+export const decText = (v: string) => {
+  const t = v.trim().replace(/\s/g, '');
+  return t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
+};
 export const fmtInt = (v: number) => int.format(v);
 export const fmtUnit = (v: string) =>
   `Bs ${Number(v).toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 8 })}`;

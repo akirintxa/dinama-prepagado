@@ -10,7 +10,7 @@ import {
   type Product,
   type Tariffs,
 } from '../api';
-import { fmtBs, fmtDate, fmtInt, fmtUsd, OPERATOR_LABEL } from '../format';
+import { decText, fmtBs, fmtDate, fmtInt, fmtUsd, OPERATOR_LABEL } from '../format';
 import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
 
 const OPS = ['digitel', 'movistar', 'movilnet'] as const;
@@ -21,7 +21,7 @@ function BcvCard() {
   const refresh = [['bcv'], ['operator-cost'], ['products']];
   const sync = useAction(() => post('/api/admin/bcv/sync'), refresh);
   const save = useAction(
-    () => post('/api/admin/bcv', manual),
+    () => post('/api/admin/bcv', { ...manual, rate: decText(manual.rate) }),
     refresh,
     () => setManual({ date: '', rate: '', reason: '' }),
   );
@@ -132,7 +132,7 @@ function TariffsCard() {
   });
   const [form, setForm] = useState({ operator: 'digitel', rateBs: '', validFrom: '' });
   const add = useAction(
-    () => post('/api/admin/tariffs', form),
+    () => post('/api/admin/tariffs', { ...form, rateBs: decText(form.rateBs) }),
     [['tariffs'], ['operator-cost'], ['products']],
     () => setForm({ ...form, rateBs: '' }),
   );
@@ -241,7 +241,11 @@ function ProductsCard() {
   const reset = () => setForm({ id: 0, name: '', volume: '', priceUsd: '' });
   const save = useAction(
     () => {
-      const body = { name: form.name, volume: Number(form.volume), priceUsd: form.priceUsd };
+      const body = {
+        name: form.name,
+        volume: Number(form.volume),
+        priceUsd: decText(form.priceUsd),
+      };
       return form.id
         ? patch(`/api/admin/products/${form.id}`, body)
         : post('/api/admin/products', body);
