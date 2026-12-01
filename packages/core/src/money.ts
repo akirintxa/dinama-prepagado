@@ -26,3 +26,13 @@ export function round8(value: MoneyInput): Dec {
 export function sum(values: MoneyInput[]): Dec {
   return values.reduce<Dec>((acc, v) => acc.plus(dec(v)), new D(0));
 }
+
+/** Redondea hacia abajo a 8 decimales: el precio unitario de un lote nunca excede el saldo ÷ volumen. */
+export function floor8(value: MoneyInput): Dec {
+  return dec(value).toDecimalPlaces(8, Decimal.ROUND_DOWN);
+}
+
+/** Texto con exactamente 4 decimales (montos en Bs para la API). */
+export const fmt4 = (value: MoneyInput): string => dec(value).toFixed(4);
+/** Texto con exactamente 8 decimales (precios unitarios). */
+export const fmt8 = (value: MoneyInput): string => dec(value).toFixed(8);

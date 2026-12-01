@@ -14,7 +14,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
-    "db:migrate": "pnpm --filter @dinama/db migrate"
+    "db:migrate": "pnpm --filter @dinama/db migrate",
+    "api:dev": "pnpm --filter @dinama/api dev",
+    "admin:create": "pnpm --filter @dinama/api admin:create",
+    "seed:dev": "pnpm --filter @dinama/api seed:dev"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

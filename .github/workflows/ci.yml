@@ -35,6 +35,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - name: Permitir triggers con el binlog activo (ledger inmutable)
+        run: mysql -h127.0.0.1 -uroot -proot_ci_pw -e "SET GLOBAL log_bin_trust_function_creators=1"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check

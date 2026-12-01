@@ -20,6 +20,23 @@ pnpm db:migrate
 pnpm test
 ```
 
+### Probar la aplicación completa (api + web)
+
+```bash
+cp infra/.env.example infra/.env
+# genere la clave de cifrado y péguela en SECRET_ENCRYPTION_KEY de infra/.env
+openssl rand -hex 32
+docker compose -f infra/docker-compose.dev.yml --env-file infra/.env --profile app up --build
+```
+
+- Web: http://localhost:5173 · Correo de desarrollo (Mailpit): http://localhost:8025
+- Con `SEED_DEMO=1` se crean datos demo. Clave de todas las cuentas: `Demo-Dinama-2026`
+  - Administrador Dinama: `admin@dinama.demo`
+  - Administrador de empresa: `cliente.admin@empresa.demo`
+  - Usuario de empresa: `cliente.usuario@empresa.demo`
+- Sin demo, cree el primer administrador con `pnpm admin:create`.
+- La tasa BCV se consulta a DolarApi; si no hay acceso, el administrador la carga a mano (con motivo).
+
 Si el puerto 3306 ya está en uso, cambie `MYSQL_PORT` en `infra/.env` y el puerto de `DATABASE_URL`.
 
 ## Comandos
@@ -35,5 +52,7 @@ Si el puerto 3306 ya está en uso, cambie `MYSQL_PORT` en `infra/.env` y el puer
 ## Estructura
 
 - `packages/core`: lógica pura del negocio, sin E/S
+- `apps/api`: API Fastify (autenticación, empresas, catálogo, recargas, usuarios)
+- `apps/web`: interfaz React + Vite
 - `packages/db`: esquema Drizzle, migraciones y conexión a MySQL
 - `infra/`: Docker Compose y variables de entorno de ejemplo
