@@ -4,7 +4,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import { encryptSecret, randomToken } from '../crypto.js';
-import { badRequest, conflict, notFound } from '../errors.js';
+import { badRequest, conflict, mailFailed, notFound } from '../errors.js';
 import { actorOf, parse, requireRole } from '../http.js';
 import { audit } from '../services/audit.js';
 import { companyBalance } from '../services/finance.js';
@@ -122,8 +122,9 @@ export const adminCompanyRoutes =
         entityId: res.insertId,
         data: { rif: body.rif, name: body.name },
       });
+      let adminInviteSent: boolean | undefined;
       if (body.admin) {
-        await createUser(
+        const created = await createUser(
           ctx,
           {
             companyId: res.insertId,
@@ -133,10 +134,11 @@ export const adminCompanyRoutes =
           },
           actorOf(req),
         );
+        adminInviteSent = created.inviteSent;
       }
       const [company] = await ctx.db.select().from(companies).where(eq(companies.id, res.insertId));
       void user;
-      return reply.status(201).send(publicCompany(company!));
+      return reply.status(201).send({ ...publicCompany(company!), adminInviteSent });
     });
 
     app.get('/api/admin/companies/:id', async (req) => {
@@ -231,7 +233,10 @@ export const adminCompanyRoutes =
         }),
         req.body,
       );
-      return reply.status(201).send(publicUser(await createUser(ctx, body, actorOf(req))));
+      const created = await createUser(ctx, body, actorOf(req));
+      return reply
+        .status(201)
+        .send({ ...publicUser(created.user), inviteSent: created.inviteSent });
     });
 
     app.patch('/api/admin/users/:id', async (req) => {
@@ -275,7 +280,8 @@ export const adminCompanyRoutes =
       const { id } = parse(z.object({ id: z.coerce.number().int() }), req.params);
       const [user] = await ctx.db.select().from(users).where(eq(users.id, id));
       if (!user || !user.active) throw notFound('Usuario no encontrado');
-      await issueToken(ctx, user, user.passwordHash ? 'reset' : 'invite');
+      if (!(await issueToken(ctx, user, user.passwordHash ? 'reset' : 'invite')))
+        throw mailFailed();
       await audit(ctx, {
         ...actorOf(req),
         action: 'user.reset_link',

@@ -213,6 +213,33 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       ).toBe(201);
     });
 
+    it('si el correo falla, la empresa y el usuario quedan creados y se puede reenviar la invitación', async () => {
+      h.mailState.fail = true;
+      const res = await post(admin, '/api/admin/companies', {
+        rif: 'J-5',
+        name: 'Sin correo',
+        serviceSid: 'S',
+        admin: { email: 'jefe@sincorreo.test', name: 'Jefe' },
+      });
+      expect(res.statusCode).toBe(201);
+      expect(res.json().adminInviteSent).toBe(false);
+      const users = (await h.request(admin, 'GET', '/api/admin/users')).json() as Array<{
+        id: number;
+        email: string;
+        pendingPassword: boolean;
+      }>;
+      const jefe = users.find((u) => u.email === 'jefe@sincorreo.test')!;
+      expect(jefe.pendingPassword).toBe(true);
+      const again = await post(admin, `/api/admin/users/${jefe.id}/reset-link`, {});
+      expect(again.statusCode).toBe(502);
+      expect(again.json().error.code).toBe('mail_failed');
+      h.mailState.fail = false;
+      expect((await post(admin, `/api/admin/users/${jefe.id}/reset-link`, {})).statusCode).toBe(
+        200,
+      );
+      expect(h.mails).toHaveLength(1);
+    });
+
     it('el admin envía un enlace de restablecimiento a un usuario bloqueado', async () => {
       const c = await newCompany();
       const uid = await h.seedUser({ email: 'u@uno.test', role: 'company_user', companyId: c.id });

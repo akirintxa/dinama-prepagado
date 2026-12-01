@@ -27,11 +27,12 @@ export function publicUser(u: UserRow) {
 
 const HOUR = 60 * 60 * 1000;
 
+/** Crea el token y envía el correo. Devuelve false si el correo no salió (el token queda; se puede reenviar). */
 export async function issueToken(
   ctx: AppContext,
   user: UserRow,
   purpose: 'reset' | 'invite',
-): Promise<void> {
+): Promise<boolean> {
   const token = randomToken(32);
   const ttl = purpose === 'invite' ? 72 * HOUR : HOUR;
   await ctx.db.insert(passwordTokens).values({
@@ -45,11 +46,21 @@ export async function issueToken(
     purpose === 'invite'
       ? `Hola ${user.name}, se creó su acceso al portal prepago de SMS de Dinama. Establezca su contraseña aquí (el enlace sirve una sola vez y vence en 72 horas):`
       : `Hola ${user.name}, recibimos una solicitud para recuperar su acceso. Establezca una contraseña nueva aquí (el enlace sirve una sola vez y vence en 1 hora):`;
-  await ctx.mailer.send({
-    to: user.email,
-    subject: purpose === 'invite' ? 'Acceso al portal prepago de Dinama' : 'Recuperación de acceso',
-    text: `${intro}\n\n${link}\n\nSi usted no lo solicitó, ignore este correo.`,
-  });
+  try {
+    await ctx.mailer.send({
+      to: user.email,
+      subject:
+        purpose === 'invite' ? 'Acceso al portal prepago de Dinama' : 'Recuperación de acceso',
+      text: `${intro}\n\n${link}\n\nSi usted no lo solicitó, ignore este correo.`,
+    });
+    return true;
+  } catch (err) {
+    console.error(
+      'No se pudo enviar el correo de acceso:',
+      err instanceof Error ? err.message : err,
+    );
+    return false;
+  }
 }
 
 /** Usuarios activos de la empresa, incluido el admin de empresa (S2). */
@@ -87,7 +98,7 @@ export async function createUser(
   ctx: AppContext,
   input: NewUser,
   actor: { id: number; ip: string },
-): Promise<UserRow> {
+): Promise<{ user: UserRow; inviteSent: boolean }> {
   const email = input.email.trim().toLowerCase();
   const [dup] = await ctx.db.select({ id: users.id }).from(users).where(eq(users.email, email));
   if (dup) throw conflict('Ya existe un usuario con ese correo', 'email_taken');
@@ -111,8 +122,8 @@ export async function createUser(
     entityId: user!.id,
     data: { email, role: input.role, companyId: input.companyId },
   });
-  await issueToken(ctx, user!, 'invite');
-  return user!;
+  const inviteSent = await issueToken(ctx, user!, 'invite');
+  return { user: user!, inviteSent };
 }
 
 /** Activa o desactiva respetando el máximo de usuarios. */

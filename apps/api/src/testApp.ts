@@ -17,6 +17,7 @@ export interface TestHarness {
   app: FastifyInstance;
   ctx: AppContext;
   mails: MailMessage[];
+  mailState: { fail: boolean };
   clock: { now: Date };
   fetchResult: { value: unknown | Error };
   close(): Promise<void>;
@@ -54,7 +55,13 @@ export async function createHarness(): Promise<TestHarness> {
   const pool = createPool(config.DATABASE_URL);
   const redis = new Redis(config.REDIS_URL);
   const mails: MailMessage[] = [];
-  const mailer: Mailer = { send: async (m) => void mails.push(m) };
+  const mailState = { fail: false };
+  const mailer: Mailer = {
+    send: async (m) => {
+      if (mailState.fail) throw new Error('SMTP caído');
+      mails.push(m);
+    },
+  };
   const clock = { now: new Date('2026-12-02T15:00:00Z') }; // miércoles 2026-12-02 en Caracas
   const fetchResult: { value: unknown | Error } = { value: { promedio: 52.1234 } };
   const ctx: AppContext = {
@@ -87,6 +94,7 @@ export async function createHarness(): Promise<TestHarness> {
     }
     await redis.flushdb();
     mails.length = 0;
+    mailState.fail = false;
     clock.now = new Date('2026-12-02T15:00:00Z');
     fetchResult.value = { promedio: 52.1234 };
   };
@@ -114,6 +122,7 @@ export async function createHarness(): Promise<TestHarness> {
     app,
     ctx,
     mails,
+    mailState,
     clock,
     fetchResult,
     reset,

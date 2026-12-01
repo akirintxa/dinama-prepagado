@@ -111,6 +111,12 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticación (T26-T28, T30)', () =
     expect(h.mails).toHaveLength(0);
   });
 
+  it('"olvidé mi contraseña" responde igual aunque el correo no pueda salir', async () => {
+    h.mailState.fail = true;
+    const res = await h.request(null, 'POST', '/api/auth/forgot', { email: 'admin@dinama.test' });
+    expect(res.statusCode).toBe(202);
+  });
+
   it('cambiar la contraseña exige la actual y cierra las otras sesiones', async () => {
     const a = await h.login('admin@dinama.test');
     const b = await h.login('admin@dinama.test');

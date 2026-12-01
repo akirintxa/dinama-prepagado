@@ -85,10 +85,10 @@ export const authRoutes =
 
     app.get('/api/auth/me', async (req) => {
       const user = requireUser(req);
-      let company: { id: number; name: string; active: boolean } | null = null;
+      let company: { id: number; name: string; active: boolean; maxUsers: number } | null = null;
       if (user.companyId !== null) {
         const [c] = await ctx.db.select().from(companies).where(eq(companies.id, user.companyId));
-        if (c) company = { id: c.id, name: c.name, active: c.active };
+        if (c) company = { id: c.id, name: c.name, active: c.active, maxUsers: c.maxUsers };
       }
       return { id: user.id, email: user.email, name: user.name, role: user.role, company };
     });

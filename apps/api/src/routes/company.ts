@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
-import { badRequest, notFound } from '../errors.js';
+import { badRequest, mailFailed, notFound } from '../errors.js';
 import { actorOf, parse, requireCompanyId, requireRole } from '../http.js';
 import { audit } from '../services/audit.js';
 import { companyBalance, listRecharges } from '../services/finance.js';
@@ -54,9 +54,10 @@ export const companyRoutes =
         }),
         req.body,
       );
+      const created = await createUser(ctx, { ...body, companyId }, actorOf(req));
       return reply
         .status(201)
-        .send(publicUser(await createUser(ctx, { ...body, companyId }, actorOf(req))));
+        .send({ ...publicUser(created.user), inviteSent: created.inviteSent });
     });
 
     const ownUser = async (req: Parameters<typeof requireRole>[0], idParam: unknown) => {
@@ -109,7 +110,8 @@ export const companyRoutes =
     app.post('/api/company/users/:id/reset-link', async (req) => {
       const user = await ownUser(req, req.params);
       if (!user.active) throw notFound('Usuario no encontrado');
-      await issueToken(ctx, user, user.passwordHash ? 'reset' : 'invite');
+      if (!(await issueToken(ctx, user, user.passwordHash ? 'reset' : 'invite')))
+        throw mailFailed();
       await audit(ctx, {
         ...actorOf(req),
         action: 'user.reset_link',

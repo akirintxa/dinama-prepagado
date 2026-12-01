@@ -18,3 +18,11 @@ export const forbidden = (message = 'No tiene permiso para esta acción') =>
 export const notFound = (message = 'No encontrado') => new AppError(404, 'not_found', message);
 export const conflict = (message: string, code = 'conflict', extra?: Record<string, unknown>) =>
   new AppError(409, code, message, extra);
+
+/** El usuario o el token quedaron guardados, pero el correo no salió: se puede reintentar. */
+export const mailFailed = () =>
+  new AppError(
+    502,
+    'mail_failed',
+    'No se pudo enviar el correo. Verifique el servidor de correo y reintente con "Reenviar".',
+  );
