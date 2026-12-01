@@ -9,6 +9,11 @@ const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
 
+// Si otra pestaña cambió la sesión (misma cookie), el API responde 403: se vuelve a leer quién es el usuario.
+window.addEventListener('dinama:forbidden', () => {
+  void client.invalidateQueries({ queryKey: ['me'] });
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
