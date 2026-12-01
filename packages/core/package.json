@@ -9,5 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "decimal.js": "^10.6.0",
+    "exceljs": "^4.4.0"
   }
 }
