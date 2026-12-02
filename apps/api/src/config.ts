@@ -24,6 +24,8 @@ const schema = z.object({
   DISPATCH_RETRY_DELAYS_MS: z.string().default('5000,30000'),
   /** Cada cuántos segundos el planificador busca envíos que ya les toca (RF-28). */
   SCHEDULER_INTERVAL_SECONDS: z.coerce.number().default(30),
+  /** Cada cuántas horas se sincronizan las bajas (opt-out) con Dinama; 0 apaga la sincronización automática. */
+  OPTOUT_SYNC_INTERVAL_HOURS: z.coerce.number().default(24),
   MAX_UPLOAD_MB: z.coerce.number().default(50),
 });
 

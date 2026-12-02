@@ -78,3 +78,76 @@ export function parseReceipt(body: unknown): Receipt | null {
     serviceSid: typeof b.serviceSID === 'string' ? b.serviceSID : null,
   };
 }
+
+/**
+ * Consulta de bajas (opt-out), sección 8 de la documentación pública: { type: 'getOptOut', serviceSID,
+ * startDate, endDate } con fechas yyyymmddHHMMss y un rango máximo de 15 días; responde
+ * { type: 'getOptOutResp', optOuts: [{ user, optOutDate, message }], total, errorCode, errorDescription }
+ * con hasta 15.000 usuarios por llamada.
+ *
+ * ⚠️ SUPUESTOS sin confirmar con una llamada real: la documentación no indica el método HTTP ni el host de este
+ * endpoint (se usa POST a /services/messages/getOptOut, igual que el envío) ni la zona horaria de las fechas
+ * (se usa la hora de Venezuela, UTC-4). Si Dinama dice otra cosa, se cambia solo aquí y en el simulador.
+ */
+export const OPTOUT_PATH = '/services/messages/getOptOut?countryCod=ve';
+
+const VE_OFFSET_MS = -4 * 60 * 60 * 1000;
+const pad = (n: number, w = 2) => String(n).padStart(w, '0');
+
+/** yyyymmddHHMMss en hora de Venezuela. */
+export function formatDinamaDate(d: Date): string {
+  const v = new Date(d.getTime() + VE_OFFSET_MS);
+  return (
+    `${v.getUTCFullYear()}${pad(v.getUTCMonth() + 1)}${pad(v.getUTCDate())}` +
+    `${pad(v.getUTCHours())}${pad(v.getUTCMinutes())}${pad(v.getUTCSeconds())}`
+  );
+}
+
+/** Lee yyyymmddHHMMss (hora de Venezuela); null si no tiene ese formato. */
+export function parseDinamaDate(s: unknown): Date | null {
+  const m = typeof s === 'string' ? /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(s) : null;
+  if (!m) return null;
+  const [y, mo, d, h, mi, se] = m.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const ms = Date.UTC(y, mo - 1, d, h, mi, se) - VE_OFFSET_MS;
+  return Number.isFinite(ms) ? new Date(ms) : null;
+}
+
+export function buildOptOutBody(serviceSid: string, from: Date, to: Date) {
+  return {
+    type: 'getOptOut',
+    serviceSID: serviceSid,
+    startDate: formatDinamaDate(from),
+    endDate: formatDinamaDate(to),
+  };
+}
+
+export interface OptOutItem {
+  /** Teléfono tal como lo entrega Dinama (formato internacional). */
+  user: string;
+  at: Date | null;
+}
+
+export function parseOptOutResp(
+  body: unknown,
+):
+  | { ok: true; optOuts: OptOutItem[]; total: number }
+  | { ok: false; errorCode: number; description: string } {
+  const ack = parseAck(body);
+  if (!ack.ok) return ack;
+  const b = body as { optOuts?: unknown; total?: unknown };
+  const list = Array.isArray(b.optOuts) ? b.optOuts : [];
+  const optOuts = list.flatMap((o): OptOutItem[] => {
+    const r = o as { user?: unknown; optOutDate?: unknown } | null;
+    if (!r || (typeof r.user !== 'string' && typeof r.user !== 'number')) return [];
+    return [{ user: String(r.user), at: parseDinamaDate(r.optOutDate) }];
+  });
+  const total = Number(b.total);
+  return { ok: true, optOuts, total: Number.isFinite(total) ? total : optOuts.length };
+}

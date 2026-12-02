@@ -1,6 +1,10 @@
 import { badRequest } from '../errors.js';
 import {
   BATCH_PATH,
+  OPTOUT_PATH,
+  buildOptOutBody,
+  parseOptOutResp,
+  type OptOutItem,
   buildBatchBody,
   messageBytes,
   parseAck,
@@ -76,6 +80,55 @@ export async function sendBatch(
       : {
           kind: 'api_error',
           detail: `errorCode ${ack.errorCode}${ack.description ? `: ${ack.description}` : ''}`,
+        };
+  } catch (err) {
+    const aborted = (err as { name?: string }).name === 'AbortError';
+    return {
+      kind: 'no_response',
+      detail: aborted ? 'Tiempo de espera agotado' : 'Sin conexión con Dinama',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export type OptOutResult =
+  | { kind: 'ok'; optOuts: OptOutItem[]; total: number }
+  | { kind: 'api_error'; detail: string; diagnostic?: string }
+  | { kind: 'no_response'; detail: string };
+
+/** Pide a Dinama las bajas (opt-out) de un rango de hasta 15 días (RF-39). */
+export async function fetchOptOuts(
+  opts: { baseUrl: string; apiKey: string; serviceSid: string; timeoutMs: number },
+  from: Date,
+  to: Date,
+): Promise<OptOutResult> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs);
+  try {
+    const res = await fetch(`${opts.baseUrl.replace(/\/$/, '')}${OPTOUT_PATH}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': opts.apiKey },
+      body: JSON.stringify(buildOptOutBody(opts.serviceSid, from, to)),
+      signal: ctrl.signal,
+    });
+    const text = await res.text().catch(() => '');
+    let body: unknown = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+    if (!res.ok || body === null) {
+      const excerpt = text.replace(/\s+/g, ' ').trim().slice(0, 200);
+      return { kind: 'api_error', detail: `Dinama respondió ${res.status}`, diagnostic: excerpt };
+    }
+    const parsed = parseOptOutResp(body);
+    return parsed.ok
+      ? { kind: 'ok', optOuts: parsed.optOuts, total: parsed.total }
+      : {
+          kind: 'api_error',
+          detail: `errorCode ${parsed.errorCode}${parsed.description ? `: ${parsed.description}` : ''}`,
         };
   } catch (err) {
     const aborted = (err as { name?: string }).name === 'AbortError';
