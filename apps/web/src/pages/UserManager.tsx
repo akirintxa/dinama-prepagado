@@ -38,6 +38,7 @@ export function UserManager({
     refresh,
     () => {
       setForm({ name: '', email: '', role: 'company_user' });
+      setView('lista');
       done();
     },
   );
@@ -48,12 +49,17 @@ export function UserManager({
   );
   const link = useAction((u: UserRow) => post(`${itemUrl}/${u.id}/reset-link`), refresh);
   const rows = users.data ?? [];
+  // Sin permiso (u otro error al listar) no tiene sentido mostrar pestañas ni formularios.
+  if (users.error) return <ErrorBox error={users.error} />;
   return (
     <div className="stack">
       {seats && (
         <p className="note">
           Usuarios activos: <b>{seats.active}</b> de {seats.max} permitidos (incluye al admin de la
-          empresa). Solo el admin Dinama puede aumentar el máximo, hasta 3.
+          empresa).{' '}
+          {seats.max >= 3
+            ? 'Es el máximo que admite el portal.'
+            : 'Solo el admin Dinama puede aumentar el máximo, hasta 3.'}
         </p>
       )}
       <Tabs
@@ -64,7 +70,18 @@ export function UserManager({
           { key: 'nuevo', label: 'Agregar usuario' },
         ]}
       />
-      <ErrorBox error={users.error ?? toggle.error ?? link.error} />
+      <ErrorBox error={toggle.error ?? link.error} />
+      {create.isSuccess &&
+        (create.data?.inviteSent === false ? (
+          <div className="warn-box">
+            Usuario creado, pero el correo no pudo enviarse. Use "Reenviar invitación" cuando el
+            servidor de correo esté disponible.
+          </div>
+        ) : (
+          <OkMsg show when={create.submittedAt}>
+            Usuario creado e invitación enviada.
+          </OkMsg>
+        ))}
       <OkMsg show={link.isSuccess} when={link.submittedAt}>
         Enlace enviado al correo del usuario.
       </OkMsg>
@@ -174,17 +191,6 @@ export function UserManager({
             </Field>
           </div>
           <ErrorBox error={create.error} />
-          {create.isSuccess &&
-            (create.data?.inviteSent === false ? (
-              <div className="warn-box">
-                Usuario creado, pero el correo no pudo enviarse. Use "Reenviar invitación" cuando el
-                servidor de correo esté disponible.
-              </div>
-            ) : (
-              <OkMsg show when={create.submittedAt}>
-                Usuario creado e invitación enviada.
-              </OkMsg>
-            ))}
         </form>
       )}
       {view === 'nuevo' && (
