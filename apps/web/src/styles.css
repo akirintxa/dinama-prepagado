@@ -1150,3 +1150,18 @@ a.lnk:hover {
 .logout:hover {
   background: var(--side-act);
 }
+.err-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.err-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}

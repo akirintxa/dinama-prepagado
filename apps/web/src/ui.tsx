@@ -1,14 +1,25 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from './api';
 
 export const errorText = (err: unknown) =>
   err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Error inesperado';
 
 export function ErrorBox({ error }: { error: unknown }) {
-  return error ? (
-    <div className="err" role="alert">
-      {errorText(error)}
+  const [hidden, setHidden] = useState(false);
+  // Cada error nuevo vuelve a mostrarse aunque el anterior se haya cerrado.
+  useEffect(() => setHidden(false), [error]);
+  return error && !hidden ? (
+    <div className="err err-row" role="alert">
+      <span>{errorText(error)}</span>
+      <button
+        type="button"
+        className="err-close"
+        aria-label="Cerrar mensaje"
+        onClick={() => setHidden(true)}
+      >
+        ×
+      </button>
     </div>
   ) : null;
 }

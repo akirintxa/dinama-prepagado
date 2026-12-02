@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { get, patch, type Balance, type Company } from '../api';
-import { decText, fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
+import { decInput, decText, fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
 import { useMe } from '../auth';
 import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
 import { UserManager } from './UserManager';
@@ -37,7 +37,7 @@ export function AdminCompanyDetail() {
         keyword: c.keyword,
         apiKey: '',
         maxUsers: c.maxUsers,
-        overdraftLimitBs: c.overdraftLimitBs,
+        overdraftLimitBs: decInput(c.overdraftLimitBs),
       });
   }, [c]);
   const save = useAction(() => {
