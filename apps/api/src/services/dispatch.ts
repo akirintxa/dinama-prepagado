@@ -1,5 +1,5 @@
-import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
-import { companies, messages, shipments, uploadRows } from '@dinama/db';
+import { and, asc, eq, gt, inArray, isNull, lte } from 'drizzle-orm';
+import { companies, messages, optoutNumbers, shipments, uploadRows } from '@dinama/db';
 import type { AppContext } from '../context.js';
 import { decryptSecret } from '../crypto.js';
 import { MAX_BLOCK_MESSAGES, sendBatch, splitBlocks } from './dinamaClient.js';
@@ -10,12 +10,36 @@ import { refundSegmentsTx } from './shipmentBilling.js';
 type ShipmentRow = typeof shipments.$inferSelect;
 
 const MAX_ATTEMPTS = 3;
+const BLACKLISTED_DETAIL = 'En lista negra al despachar';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function retryDelays(ctx: AppContext): number[] {
   return ctx.config.DISPATCH_RETRY_DELAYS_MS.split(',')
     .map((n) => Number(n.trim()))
     .filter((n) => Number.isFinite(n) && n >= 0);
+}
+
+/** Teléfonos de la lista dada que hoy están en la lista negra de la empresa (T52). */
+async function blacklistedPhones(
+  ctx: AppContext,
+  companyId: number,
+  phones: string[],
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < phones.length; i += 1000) {
+    const found = await ctx.db
+      .select({ phone: optoutNumbers.phone })
+      .from(optoutNumbers)
+      .where(
+        and(
+          eq(optoutNumbers.companyId, companyId),
+          isNull(optoutNumbers.removedAt),
+          inArray(optoutNumbers.phone, phones.slice(i, i + 1000)),
+        ),
+      );
+    for (const f of found) out.add(f.phone);
+  }
+  return out;
 }
 
 /** Un mensaje por fila: el messageId es único y estable, así un reintento reutiliza el mismo (plan, idempotencia). */
@@ -83,6 +107,7 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
   }> = [];
   let blockNo = 0;
   let sentMessages = 0;
+  let blockedMessages = 0;
   let lastId = 0;
 
   for (;;) {
@@ -111,7 +136,45 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
           .where(and(eq(messages.shipmentId, shipmentId), inArray(messages.messageId, ids)))
       ).map((m) => m.messageId),
     );
-    const fresh = rows.filter((r) => !existing.has(messageIdOf(shipmentId, r.rowNumber)));
+    const notRecorded = rows.filter((r) => !existing.has(messageIdOf(shipmentId, r.rowNumber)));
+    // Entre confirmar y despachar pueden pasar hasta 30 días: se revisa la lista negra otra vez (T52, RF-40).
+    const blockedNow = await blacklistedPhones(
+      ctx,
+      shipment.companyId,
+      notRecorded.map((r) => r.phone!),
+    );
+    const skipped = notRecorded.filter((r) => blockedNow.has(r.phone!));
+    const fresh = notRecorded.filter((r) => !blockedNow.has(r.phone!));
+    if (skipped.length > 0) {
+      const skippedSegments = skipped.reduce((acc, r) => acc + r.segments!, 0);
+      // Se registran y se devuelve su costo en una sola transacción, así una caída no pierde el reverso.
+      await ctx.db.transaction(async (tx) => {
+        for (let i = 0; i < skipped.length; i += 1000) {
+          await tx.insert(messages).values(
+            skipped.slice(i, i + 1000).map((r) => ({
+              shipmentId,
+              companyId: shipment.companyId,
+              rowNumber: r.rowNumber,
+              messageId: messageIdOf(shipmentId, r.rowNumber),
+              phone: r.phone!,
+              operator: r.operator!,
+              text: r.text!,
+              segments: r.segments!,
+              status: 'error' as const,
+              detail: BLACKLISTED_DETAIL,
+            })),
+          );
+        }
+        await refundSegmentsTx(
+          tx,
+          shipment,
+          skippedSegments,
+          'Reverso por número en lista negra al despachar',
+          null,
+        );
+      });
+      blockedMessages += skipped.length;
+    }
     const byMessageId = new Map(fresh.map((r) => [messageIdOf(shipmentId, r.rowNumber), r]));
     const outgoing: OutgoingMessage[] = fresh.map((r) => ({
       messageId: messageIdOf(shipmentId, r.rowNumber),
@@ -174,7 +237,7 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
     }
   }
 
-  await finishShipment(ctx, shipment, { sentMessages, failures });
+  await finishShipment(ctx, shipment, { sentMessages, blockedMessages, failures });
 }
 
 async function sendWithRetries(
@@ -228,6 +291,7 @@ async function finishShipment(
   shipment: ShipmentRow,
   r: {
     sentMessages: number;
+    blockedMessages: number;
     failures: Array<{ blockNo: number; messages: number; detail: string; diagnostic?: string }>;
   },
 ) {
@@ -235,19 +299,27 @@ async function finishShipment(
   const allFailed = r.sentMessages === 0 && failedMessages > 0;
   // Si todo falló queda "failed" con motivo de despacho; si fue parcial, "sent" y el motivo explica qué faltó.
   const status = allFailed ? 'failed' : 'sent';
-  const errorMessage =
-    failedMessages === 0
-      ? null
-      : `Error de despacho: ${failedMessages} mensajes no salieron y su costo fue devuelto. ${r.failures[0]!.detail}`.slice(
-          0,
-          500,
-        );
+  const reasons: string[] = [];
+  if (failedMessages > 0)
+    reasons.push(
+      `Error de despacho: ${failedMessages} mensajes no salieron y su costo fue devuelto. ${r.failures[0]!.detail}`,
+    );
+  if (r.blockedMessages > 0)
+    reasons.push(
+      `${r.blockedMessages} mensajes no salieron porque el número pidió no recibir mensajes (lista negra); su costo fue devuelto.`,
+    );
+  const errorMessage = reasons.length === 0 ? null : reasons.join(' ').slice(0, 500);
   await ctx.db.update(shipments).set({ status, errorMessage }).where(eq(shipments.id, shipment.id));
   await audit(ctx, {
     action: 'shipment.dispatched',
     entity: 'shipment',
     entityId: shipment.id,
-    data: { sent: r.sentMessages, failed: failedMessages, blocksFailed: r.failures.length },
+    data: {
+      sent: r.sentMessages,
+      failed: failedMessages,
+      blacklisted: r.blockedMessages,
+      blocksFailed: r.failures.length,
+    },
   });
   if (r.failures.length === 0) return;
   try {

@@ -11,7 +11,7 @@ import {
   type Tariffs,
 } from '../api';
 import { decInput, decText, fmtBs, fmtDate, fmtInt, fmtUsd, OPERATOR_LABEL } from '../format';
-import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
+import { ActionBar, ErrorBox, Field, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
 
 const OPS = ['digitel', 'movistar', 'movilnet'] as const;
 
@@ -53,6 +53,7 @@ function BcvCard() {
       </div>
       <ErrorBox error={bcv.error ?? sync.error} />
       <form
+        id="bcv-form"
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
@@ -87,12 +88,14 @@ function BcvCard() {
           </Field>
         </div>
         <ErrorBox error={save.error} />
-        <div>
-          <button className="btn" disabled={save.isPending}>
-            Guardar tasa manual
-          </button>
-        </div>
       </form>
+      <ActionBar
+        form="bcv-form"
+        okLabel="Guardar tasa manual"
+        dirty={Boolean(manual.date || manual.rate || manual.reason)}
+        pending={save.isPending}
+        onCancel={() => setManual({ date: '', rate: '', reason: '' })}
+      />
       {s && s.recent.length > 0 && (
         <div className="tw">
           <table>
@@ -207,6 +210,7 @@ function TariffsCard() {
         )}
       </p>
       <form
+        id="tariff-form"
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
@@ -245,12 +249,14 @@ function TariffsCard() {
           </Field>
         </div>
         <ErrorBox error={tariffs.error ?? add.error} />
-        <div>
-          <button className="btn" disabled={add.isPending}>
-            Guardar tarifa
-          </button>
-        </div>
       </form>
+      <ActionBar
+        form="tariff-form"
+        okLabel="Guardar tarifa"
+        dirty={Boolean(form.rateBs || form.validFrom)}
+        pending={add.isPending}
+        onCancel={() => setForm({ operator: 'digitel', rateBs: '', validFrom: '' })}
+      />
     </section>
   );
 }
@@ -352,6 +358,7 @@ function ProductsCard() {
         </table>
       </div>
       <form
+        id="product-form"
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
@@ -385,35 +392,38 @@ function ProductsCard() {
           </Field>
         </div>
         <ErrorBox error={products.error ?? save.error ?? remove.error} />
-        <div className="row">
-          <button className="btn pri" disabled={save.isPending}>
-            {form.id ? 'Guardar cambios' : 'Crear producto'}
-          </button>
-          {form.id !== 0 && (
-            <button type="button" className="btn" onClick={reset}>
-              Cancelar
-            </button>
-          )}
-        </div>
       </form>
+      <ActionBar
+        form="product-form"
+        okLabel={form.id ? 'Guardar cambios' : 'Crear producto'}
+        dirty={Boolean(form.name || form.volume || form.priceUsd)}
+        pending={save.isPending}
+        onCancel={reset}
+      />
     </section>
   );
 }
 
 export function AdminCatalog() {
+  const [tab, setTab] = useTab(['bcv', 'tarifas', 'productos'] as const);
   return (
     <>
       <PageHead
         title="Tasa BCV, tarifas y productos"
         subtitle="La base del cálculo de costos y de cada recarga."
       />
-      <div className="stack">
-        <div className="grid g2">
-          <BcvCard />
-          <TariffsCard />
-        </div>
-        <ProductsCard />
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'bcv', label: 'Tasa BCV' },
+          { key: 'tarifas', label: 'Tarifas' },
+          { key: 'productos', label: 'Productos' },
+        ]}
+      />
+      {tab === 'bcv' && <BcvCard />}
+      {tab === 'tarifas' && <TariffsCard />}
+      {tab === 'productos' && <ProductsCard />}
     </>
   );
 }
