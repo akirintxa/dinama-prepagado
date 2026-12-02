@@ -15,6 +15,9 @@ const schema = z.object({
   SUPPORT_EMAIL: z.string().default('pmtester2022@gmail.com'),
   BCV_API_URL: z.string().default('https://ve.dolarapi.com/v1/dolares/oficial'),
   SESSION_IDLE_MINUTES: z.coerce.number().default(30),
+  /** Carpeta donde se guardan los Excel cargados (volumen en Docker). */
+  UPLOAD_DIR: z.string().default('./data/uploads'),
+  MAX_UPLOAD_MB: z.coerce.number().default(50),
 });
 
 export type Config = z.infer<typeof schema>;

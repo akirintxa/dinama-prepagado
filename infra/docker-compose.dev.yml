@@ -71,8 +71,11 @@ services:
       SMTP_PORT: 1025
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-pmtester2022@gmail.com}
       BCV_API_URL: ${BCV_API_URL:-https://ve.dolarapi.com/v1/dolares/oficial}
+      UPLOAD_DIR: /data/uploads
       SEED_DEMO: ${SEED_DEMO:-1}
       TZ: America/Caracas
+    volumes:
+      - uploads_data:/data/uploads
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -106,3 +109,4 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  uploads_data:

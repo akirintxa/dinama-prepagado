@@ -207,3 +207,123 @@ export const auditLog = mysqlTable(
   },
   (t) => [index('audit_created_idx').on(t.createdAt), index('audit_action_idx').on(t.action)],
 );
+
+/** Frases prohibidas globales (RF-43). `normalized` va sin mayúsculas ni acentos y es único. */
+export const forbiddenPhrases = mysqlTable(
+  'forbidden_phrases',
+  {
+    id: id(),
+    phrase: varchar('phrase', { length: 200 }).notNull(),
+    normalized: varchar('normalized', { length: 200 }).notNull(),
+    active: boolean('active').notNull().default(true),
+    createdBy: fk('created_by').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('forbidden_phrases_normalized_uq').on(t.normalized)],
+);
+
+/** Envío: conjunto de mensajes cargados de una vez (RF-24, 31, 33). */
+export const shipments = mysqlTable(
+  'shipments',
+  {
+    id: id(),
+    companyId: fk('company_id')
+      .notNull()
+      .references(() => companies.id),
+    /** Identificador del usuario o generado; único por empresa (RF-31). */
+    externalRef: varchar('external_ref', { length: 120 }).notNull(),
+    category: varchar('category', { length: 80 }).notNull().default(''),
+    fileName: varchar('file_name', { length: 255 }).notNull(),
+    /** Ruta del archivo original dentro del volumen de cargas. */
+    filePath: varchar('file_path', { length: 512 }).notNull().default(''),
+    status: mysqlEnum('status', [
+      'validating',
+      'ready',
+      'rejected',
+      'failed',
+      'scheduled',
+      'processing',
+      'sent',
+      'suspended',
+    ])
+      .notNull()
+      .default('validating'),
+    /** Resumen de la validación (conteos, segmentos, costo, vista previa). */
+    summary: json('summary'),
+    errorMessage: varchar('error_message', { length: 500 }),
+    createdBy: fk('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
+  },
+  (t) => [
+    uniqueIndex('shipments_company_ref_uq').on(t.companyId, t.externalRef),
+    index('shipments_company_idx').on(t.companyId, t.createdAt),
+  ],
+);
+
+/** Filas de la carga ya validadas, antes de confirmar el envío (RF-22). */
+export const uploadRows = mysqlTable(
+  'upload_rows',
+  {
+    id: id(),
+    shipmentId: fk('shipment_id')
+      .notNull()
+      .references(() => shipments.id),
+    rowNumber: int('row_number').notNull(),
+    state: mysqlEnum('state', ['valid', 'invalid', 'duplicate', 'blacklisted']).notNull(),
+    /** Motivo cuando la fila es inválida (empty_phone, bad_prefix, …). */
+    reason: varchar('reason', { length: 32 }),
+    phone: varchar('phone', { length: 16 }),
+    operator: mysqlEnum('operator', ['digitel', 'movistar', 'movilnet']),
+    text: varchar('text', { length: 2000 }),
+    encoding: mysqlEnum('encoding', ['gsm7', 'ucs2']),
+    segments: int('segments'),
+  },
+  (t) => [index('upload_rows_shipment_idx').on(t.shipmentId, t.state, t.rowNumber)],
+);
+
+/** Archivos rechazados por contenido prohibido, con su estado de revisión (RF-44, 46). */
+export const rejectedUploads = mysqlTable(
+  'rejected_uploads',
+  {
+    id: id(),
+    companyId: fk('company_id')
+      .notNull()
+      .references(() => companies.id),
+    userId: fk('user_id')
+      .notNull()
+      .references(() => users.id),
+    shipmentId: fk('shipment_id').references(() => shipments.id),
+    fileName: varchar('file_name', { length: 255 }).notNull(),
+    rows: json('rows').notNull(),
+    reviewStatus: mysqlEnum('review_status', [
+      'pending',
+      'contacted',
+      'false_positive',
+      'confirmed',
+    ])
+      .notNull()
+      .default('pending'),
+    mailSentAt: timestamp('mail_sent_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('rejected_uploads_company_idx').on(t.companyId, t.createdAt)],
+);
+
+/** Lista negra (opt-out) por empresa (RF-39, 40). Idempotente por teléfono. */
+export const optoutNumbers = mysqlTable(
+  'optout_numbers',
+  {
+    id: id(),
+    companyId: fk('company_id')
+      .notNull()
+      .references(() => companies.id),
+    phone: varchar('phone', { length: 16 }).notNull(),
+    optedOutAt: timestamp('opted_out_at').notNull().defaultNow(),
+    source: mysqlEnum('source', ['dinama_sync', 'initial_load', 'manual']).notNull(),
+    removedAt: timestamp('removed_at'),
+  },
+  (t) => [uniqueIndex('optout_company_phone_uq').on(t.companyId, t.phone)],
+);
