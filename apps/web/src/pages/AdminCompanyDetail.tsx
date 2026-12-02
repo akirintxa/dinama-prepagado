@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { get, patch, type Balance, type Company } from '../api';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { del, get, patch, type Balance, type Company } from '../api';
 import { decInput, decText, fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
 import { useMe } from '../auth';
 import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
@@ -52,6 +52,12 @@ export function AdminCompanyDetail() {
     () => patch(`/api/admin/companies/${id}`, { active: !c?.active }),
     [['company', id], ['companies']],
   );
+  const nav = useNavigate();
+  const remove = useAction(
+    () => del(`/api/admin/companies/${id}`),
+    [['companies']],
+    () => nav('/admin/empresas'),
+  );
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm({ ...form, [k]: k === 'maxUsers' ? Number(e.target.value) : e.target.value });
   if (!c) return <ErrorBox error={detail.error} />;
@@ -69,6 +75,20 @@ export function AdminCompanyDetail() {
         >
           {c.active ? 'Desactivar (no podrá enviar)' : 'Activar'}
         </button>
+        <button
+          className="btn dng"
+          disabled={remove.isPending}
+          onClick={() => {
+            if (
+              window.confirm(
+                `¿Borrar "${c.name}" y sus usuarios? Solo se puede si no tiene recargas ni movimientos.`,
+              )
+            )
+              remove.mutate(undefined);
+          }}
+        >
+          Borrar
+        </button>
       </PageHead>
       {inviteFailed && (
         <div className="warn-box" style={{ marginBottom: 14 }}>
@@ -76,7 +96,7 @@ export function AdminCompanyDetail() {
           invitación" en la lista de usuarios.
         </div>
       )}
-      <ErrorBox error={toggle.error} />
+      <ErrorBox error={toggle.error ?? remove.error} />
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card kpi hero">
           <div className="l">Saldo disponible</div>
