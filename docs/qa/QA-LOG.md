@@ -22,10 +22,12 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 
 ## Bugs
 
-| ID     | Título                                                                                                                          | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
-| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                          | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
-| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
+| ID     | Título                                                                                                                                 | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
+| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                                 | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
+| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte        | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
+| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye | S3 Media  | Abierto | PR 101                                                                     | 2026-12-02 |                    |
+| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                       | S4 Baja   | Abierto | PR 101                                                                     | 2026-12-02 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -159,3 +161,22 @@ Verificado con un servidor falso en lugar de Dinama. **QA-002 cerrado.**
 - Nota menor (S4): si Dinama devolviera eco de la petición, el extracto del log y del correo podría traer teléfonos o texto de mensajes. Es solo para soporte y se limita a 200 caracteres.
 - Nota de proceso: el PR 99 se mergeó sin que corriera CI en GitHub; los 181 tests pasan en local según el equipo de desarrollo.
 - Dato: la usuaria hizo un envío real a Dinama y el SMS llegó, con el teléfono en formato 58414… sin "+".
+
+## Ronda 2026-12-02 (PR 100: revisión de lista negra al despachar)
+
+Probado con datos reales: números agregados a la lista negra después de confirmar el envío.
+
+- OK: al despachar, esos números no se envían, quedan con el error "En lista negra al despachar" y su costo se devuelve (reembolso de Bs 3,60 por 2 números en el ledger).
+- OK: el envío muestra "2 mensajes no salieron porque el número pidió no recibir mensajes (lista negra); su costo fue devuelto."
+
+## Ronda 2026-12-02 (PR 101: rediseño v7 del portal)
+
+Probado en el navegador con un archivo realista de 73 filas (administrador, cliente administrador y cliente usuario). **Bugs nuevos: QA-003 y QA-004.**
+
+- OK: ficha de empresa con pestañas, interruptor de estado y borrado en Avanzado; barra fija Guardar/Cancelar que solo se activa con cambios.
+- OK: Recargas (Nueva recarga: calcular y confirmar; Historial), pestañas de Tasa BCV, tarifas y productos, y Mi contraseña.
+- OK: Nuevo envío por pasos: 60 válidos, 3 inválidos con motivo, 2 duplicados, 1 en lista negra; "Confirmar y enviar" se activa solo al aceptar el aviso de segmentos; un identificador repetido se rechaza con mensaje claro; agendar aparece en Mis envíos con opción Cancelar.
+- QA-003: al marcar "Incluir también los 2 duplicados" el costo sigue en Bs 108,00 y el saldo después no cambia; el cobro real sí los suma.
+- QA-004: el error del formulario muestra el nombre técnico del campo.
+- Observación (S4): tras guardar la clave API, el formulario puede seguir mostrando "Tienes cambios sin guardar".
+- Preguntas de negocio abiertas: ¿recarga con la misma referencia debe bloquearse? ¿cambiar la clave por la misma actual se acepta?
