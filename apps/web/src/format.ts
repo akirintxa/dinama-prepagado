@@ -18,6 +18,8 @@ export const decText = (v: string) => {
 export const fmtInt = (v: number) => int.format(v);
 export const fmtUnit = (v: string) =>
   `Bs ${Number(v).toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 8 })}`;
+/** La base guarda todo en UTC; en pantalla siempre se muestra la hora de Venezuela. */
+const VE_TZ = 'America/Caracas';
 export const fmtDate = (v: string | null | undefined) =>
   v
     ? new Date(v.length === 10 ? `${v}T12:00:00` : v).toLocaleDateString('es-VE', {
@@ -27,7 +29,13 @@ export const fmtDate = (v: string | null | undefined) =>
       })
     : '—';
 export const fmtDateTime = (v: string | null | undefined) =>
-  v ? new Date(v).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : 'Nunca';
+  v
+    ? new Date(v).toLocaleString('es-VE', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: VE_TZ,
+      })
+    : 'Nunca';
 
 export const ROLE_LABEL = {
   dinama_admin: 'Admin Dinama',
