@@ -4,6 +4,7 @@ import type { Me } from './api';
 import { useLogout, useMe } from './auth';
 import { ROLE_LABEL } from './format';
 import { ActionSlot } from './ui';
+import { AdminBlacklist } from './pages/AdminBlacklist';
 import { AdminCatalog } from './pages/AdminCatalog';
 import { AdminCompanies } from './pages/AdminCompanies';
 import { AdminCompanyDetail } from './pages/AdminCompanyDetail';
@@ -35,7 +36,7 @@ function Shell({ me }: { me: Me }) {
               <div className="grp">Próximamente</div>
               <div className="soon">Tráfico y mensajes</div>
               <div className="soon">Contenido prohibido</div>
-              <div className="soon">Lista negra</div>
+              <NavLink to="/admin/lista-negra">Lista negra</NavLink>
             </>
           ) : (
             <>
@@ -99,6 +100,7 @@ export function App() {
         <Route path="/admin/empresas/:id" element={<AdminCompanyDetail />} />
         <Route path="/admin/recargas" element={<AdminRecharges />} />
         <Route path="/admin/catalogo" element={<AdminCatalog />} />
+        <Route path="/admin/lista-negra" element={<AdminBlacklist />} />
         <Route path="/inicio" element={<ClientHome />} />
         <Route path="/usuarios" element={<ClientUsers />} />
         <Route path="/envios/nuevo" element={<NewShipment />} />
