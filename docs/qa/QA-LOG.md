@@ -180,3 +180,12 @@ Probado en el navegador con un archivo realista de 73 filas (administrador, clie
 - QA-004: el error del formulario muestra el nombre técnico del campo.
 - Observación (S4): tras guardar la clave API, el formulario puede seguir mostrando "Tienes cambios sin guardar".
 - Preguntas de negocio abiertas: ¿recarga con la misma referencia debe bloquearse? ¿cambiar la clave por la misma actual se acepta?
+
+## Decisiones de negocio confirmadas (2026-12-02, segunda tanda)
+
+- La referencia de una recarga es única: repetirla debe mostrar un error claro ("esa referencia ya existe").
+- Cambiar la contraseña por la misma actual: se acepta.
+- Mensajes con error de entrega: por ahora se cobran, porque el usuario escribe el número.
+- El estado "Suspendido" pasa a llamarse "Cancelado".
+
+Criterios de QA a verificar en el próximo PR: referencia duplicada rechazada con mensaje claro (y que no se acredite saldo dos veces, también con envíos simultáneos); "Cancelado" en todas las pantallas, filtros y correos; y revisar con desarrollo si el reembolso actual de errores de entrega contradice la decisión de cobrarlos.
