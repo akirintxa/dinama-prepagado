@@ -14,6 +14,8 @@ export interface SimBehavior {
   callbackUrl: string;
   /** Veces que se atendió una llamada con cada modo, para que las pruebas verifiquen los reintentos. */
   hits: number;
+  /** Bajas (opt-out) que devuelve getOptOut. */
+  optOuts: Array<{ user: string; optOutDate: string; message: string }>;
 }
 
 export interface Sim {
@@ -31,6 +33,7 @@ export function defaultBehavior(env: NodeJS.ProcessEnv = process.env): SimBehavi
     errorRate: Number(env.SIM_ERROR_RATE ?? 0.05),
     callbackUrl: env.SIM_CALLBACK_URL ?? '',
     hits: 0,
+    optOuts: [],
   };
 }
 
@@ -86,6 +89,27 @@ export function buildSim(initial: Partial<SimBehavior> = {}): Sim {
       }, behavior.dlrDelayMs!);
     }
     return ack(0, 'OK');
+  });
+
+  // Consulta de bajas (opt-out): devuelve la lista configurada, con el mismo formato que la documentación.
+  app.post('/services/messages/getOptOut', async (req, reply) => {
+    behavior.hits += 1;
+    if (behavior.mode === 'gateway_error') return reply.status(503).send({ error: 'unavailable' });
+    if (behavior.apiKey && req.headers['x-api-key'] !== behavior.apiKey)
+      return reply.status(401).send(ack(2, 'No autorizado'));
+    const body = req.body as { serviceSID?: string; startDate?: string; endDate?: string } | null;
+    if (behavior.mode === 'api_error' || !body?.startDate || !body?.endDate)
+      return reply
+        .status(200)
+        .send({ ...ack(4, 'La información está incompleta'), type: 'getOptOutResp' });
+    return {
+      type: 'getOptOutResp',
+      serviceSID: body.serviceSID,
+      optOuts: behavior.optOuts,
+      total: behavior.optOuts.length,
+      errorCode: 0,
+      errorDescription: 'OK',
+    };
   });
 
   return { app, behavior, received };

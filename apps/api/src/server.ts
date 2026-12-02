@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { createContext } from './bootstrap.js';
 import { syncBcvToday } from './services/bcv.js';
 import { runSchedulerTick } from './services/dispatch.js';
+import { runOptOutSyncTick } from './services/optoutSync.js';
 
 const { ctx, close } = createContext();
 const app = buildApp(ctx);
@@ -28,8 +29,24 @@ const scheduler = setInterval(() => {
     });
 }, ctx.config.SCHEDULER_INTERVAL_SECONDS * 1000);
 
+// Bajas (opt-out) de Dinama (T54): se revisa cada 10 minutos qué empresas ya toca sincronizar (por defecto, una vez al día).
+let syncingOptOuts = false;
+const optOutSync = setInterval(
+  () => {
+    if (syncingOptOuts) return;
+    syncingOptOuts = true;
+    runOptOutSyncTick(ctx)
+      .catch((err) => app.log.error({ err }, 'Falló la sincronización de bajas'))
+      .finally(() => {
+        syncingOptOuts = false;
+      });
+  },
+  10 * 60 * 1000,
+);
+
 const shutdown = async () => {
   clearInterval(timer);
+  clearInterval(optOutSync);
   clearInterval(scheduler);
   await app.close();
   await close();
