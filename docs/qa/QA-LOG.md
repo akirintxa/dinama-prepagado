@@ -32,4 +32,19 @@ Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado e
 
 | Fecha | Entrega | Alcance | Casos OK | Casos con falla | Bugs nuevos |
 | --- | --- | --- | --- | --- | --- |
-| _(pendiente: rebanada A, PRs 78-82)_ | | | | | |
+| 2026-12-02 | Rebanada A (PRs 78-82) | Recarga con fecha pasada y sin tasa, API key de empresa, humo de UI con los 3 roles | 10 | 0 | 0 |
+
+### Detalle ronda 2026-12-02 (rebanada A)
+
+Entorno: API y web con pnpm, MySQL/Redis/Mailpit en Docker (el build de imágenes falla en el entorno cloud por el certificado del proxy; no es bug del producto). Sin acceso a DolarApi desde ese entorno, así que la sincronización BCV automática no se pudo probar.
+
+- OK: recarga sin tasa del día bloquea (`bcv_rate_missing`), tanto hoy como con fecha pasada.
+- OK: con tasa manual del 20-nov (50) y recarga con esa fecha, usa la tasa de ese día (458 USD x 50 = 22.900 Bs).
+- OK: fecha futura se rechaza.
+- OK: la API key no aparece en ninguna respuesta (crear, editar, consultar, listar), ni en logs ni en la auditoría; en BD está cifrada; un administrador de empresa recibe 403 en rutas de admin.
+- OK: navegación de los 3 roles sin errores de consola (el 401 de `/api/auth/me` antes de iniciar sesión es esperado).
+
+### Preguntas de negocio abiertas (no son bugs)
+
+- Una fecha sin tasa propia (p. ej. fin de semana o feriado) bloquea la recarga aunque exista tasa de un día anterior. Es coherente con "una tasa por día", pero hay que confirmar si se quiere arrastrar la última tasa publicada.
+- Borrado de empresa sin actividad: pedido por el usuario, aún no existe endpoint (es funcionalidad pendiente).
