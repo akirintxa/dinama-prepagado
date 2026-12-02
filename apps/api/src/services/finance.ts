@@ -144,6 +144,10 @@ export async function registerRecharge(
     throw badRequest('La referencia del pago es obligatoria', 'reference_required');
   const preview = await previewRecharge(ctx, input);
   const lotId = await ctx.db.transaction(async (tx) => {
+    // La referencia de un pago es única: el mismo pago no se puede acreditar dos veces.
+    const [dup] = await tx.select({ id: lots.id }).from(lots).where(eq(lots.paymentRef, reference));
+    if (dup)
+      throw conflict(`Ya existe una recarga con la referencia ${reference}`, 'reference_duplicate');
     const [res] = await tx.insert(lots).values({
       companyId: preview.company.id,
       productId: preview.product.id,

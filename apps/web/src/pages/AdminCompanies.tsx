@@ -91,7 +91,9 @@ export function AdminCompanies() {
             <Field label="API key de Dinama (se guarda cifrada)">
               <input
                 type="password"
-                autoComplete="off"
+                autoComplete="new-password"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 value={form.apiKey}
                 onChange={set('apiKey')}
               />

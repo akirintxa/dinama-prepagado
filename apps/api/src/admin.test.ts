@@ -142,6 +142,18 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       expect(big.statusCode).toBe(400);
     });
 
+    it('los errores de validación nombran el campo en español, no por su nombre técnico (QA-004)', async () => {
+      const bad = await post(admin, '/api/admin/companies', {
+        rif: 'J-1',
+        name: 'Sobregiro malo',
+        serviceSid: 'S',
+        overdraftLimitBs: 'abc',
+      });
+      expect(bad.statusCode).toBe(400);
+      expect(bad.json().error.message).toContain('Límite de sobregiro (Bs): Monto inválido');
+      expect(bad.json().error.message).not.toContain('overdraftLimitBs');
+    });
+
     it('al crear la empresa con su admin se envía el enlace para establecer la clave', async () => {
       await newCompany({ admin: { email: 'jefe@uno.test', name: 'Jefe Uno' } });
       expect(h.mails).toHaveLength(1);
@@ -398,6 +410,19 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
         availableSms: 15000,
         reservedBs: '0.0000',
       });
+    });
+
+    it('una referencia de pago repetida se rechaza con un error claro (RF-10)', async () => {
+      const c = await newCompany();
+      const pid = await setupPricing();
+      const body = { companyId: c.id, productId: pid, reference: 'PAGO-UNICO' };
+      expect((await post(admin, '/api/admin/recharges', body)).statusCode).toBe(201);
+      const again = await post(admin, '/api/admin/recharges', body);
+      expect(again.statusCode).toBe(409);
+      expect(again.json().error.code).toBe('reference_duplicate');
+      expect(again.json().error.message).toContain('PAGO-UNICO');
+      const other = await post(admin, '/api/admin/recharges', { ...body, reference: 'PAGO-OTRO' });
+      expect(other.statusCode).toBe(201);
     });
 
     it('si el pago se registra días después usa la tasa del día del pago (y el fin de semana, la del último día hábil)', async () => {

@@ -23,8 +23,43 @@ export function parse<T>(schema: ZodType<T>, data: unknown): T {
   return result.data;
 }
 
+/** Nombres de campo en español para los errores de validación (QA-004); un campo sin etiqueta muestra su nombre. */
+const FIELD_LABELS: Record<string, string> = {
+  rif: 'RIF',
+  name: 'Nombre',
+  contact: 'Contacto',
+  serviceSid: 'serviceSID',
+  keyword: 'Palabra clave',
+  active: 'Activa',
+  maxUsers: 'Máximo de usuarios',
+  overdraftLimitBs: 'Límite de sobregiro (Bs)',
+  apiKey: 'API key',
+  email: 'Correo',
+  role: 'Rol',
+  password: 'Contraseña',
+  currentPassword: 'Contraseña actual',
+  newPassword: 'Contraseña nueva',
+  companyId: 'Empresa',
+  productId: 'Bolsa',
+  reference: 'Referencia',
+  volume: 'Volumen',
+  priceUsd: 'Precio (USD)',
+  rateBs: 'Tarifa (Bs)',
+  rate: 'Tasa',
+  validFrom: 'Vigente desde',
+  operator: 'Operadora',
+  scheduledAt: 'Fecha y hora de salida',
+  phrase: 'Frase',
+};
+
 export function describeZodError(err: ZodError): string {
-  return err.issues.map((i) => `${i.path.join('.') || 'cuerpo'}: ${i.message}`).join('; ');
+  return err.issues
+    .map((i) => {
+      const last = i.path.at(-1);
+      const field = typeof last === 'string' ? (FIELD_LABELS[last] ?? last) : undefined;
+      return `${field ?? 'cuerpo'}: ${i.message}`;
+    })
+    .join('; ');
 }
 
 export function requireUser(req: FastifyRequest): AuthUser {
