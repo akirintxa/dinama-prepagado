@@ -1,6 +1,6 @@
 import { buildSim, type Sim } from '@dinama/sim';
 import { buildSimple } from '@dinama/core/testFiles';
-import { companies, ledgerEntries, messages, shipments } from '@dinama/db';
+import { companies, ledgerEntries, messages, optoutNumbers, shipments } from '@dinama/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type TestHarness } from './testApp.js';
@@ -245,6 +245,34 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
     expect((await balance()).availableBs).toBe(before.availableBs);
     const mail = h.mails.find((m) => /Error de despacho/.test(m.subject));
     expect(mail?.text).toContain('203.0.113.9');
+  });
+
+  it('un número que entra a la lista negra antes de salir no se envía y se le devuelve su costo (T52)', async () => {
+    const before = await balance();
+    const id = await confirmed(5);
+    const fullCost = Number(before.availableBs) - Number((await balance()).availableBs);
+    await h.ctx.db.insert(optoutNumbers).values([
+      { companyId, phone: '584121000001', source: 'manual' },
+      { companyId, phone: '584121000003', source: 'dinama_sync' },
+    ]);
+    await runSchedulerTick(h.ctx);
+    expect(sim.received.flatMap((r) => r.recipients).sort()).toEqual([
+      '584121000000',
+      '584121000002',
+      '584121000004',
+    ]);
+    expect(await byStatus(id)).toEqual({ sent: 3, error: 2 });
+    const blocked = await h.ctx.db.select().from(messages).where(eq(messages.shipmentId, id));
+    expect(blocked.filter((m) => m.detail === 'En lista negra al despachar')).toHaveLength(2);
+    const s = await shipmentOf(id);
+    expect(s.status).toBe('sent');
+    expect(s.errorMessage).toMatch(/2 mensajes no salieron/);
+    // Solo se cobran los 3 que salieron, de los 5 que se habían debitado al confirmar.
+    const after = await balance();
+    expect(Number(before.availableBs) - Number(after.availableBs)).toBeCloseTo(
+      (fullCost * 3) / 5,
+      3,
+    );
   });
 
   it('una empresa sin API key no despacha y recupera su saldo', async () => {
