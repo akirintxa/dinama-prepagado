@@ -160,3 +160,95 @@ export interface RechargeRow {
   bcvRate?: string;
   createdAt: string;
 }
+
+export type ShipmentStatus =
+  | 'validating'
+  | 'ready'
+  | 'rejected'
+  | 'failed'
+  | 'scheduled'
+  | 'processing'
+  | 'sent'
+  | 'suspended';
+
+export interface ShipmentSummary {
+  templateType: string;
+  totalRows: number;
+  valid: number;
+  invalid: number;
+  duplicates: number;
+  blacklisted: number;
+  totalSegments: number;
+  duplicateSegments: number;
+  requiresSegmentAcceptance: boolean;
+  costBs: string | null;
+  availableBs: string;
+  balanceAfterBs: string | null;
+  sufficient: boolean;
+  shortfallBs: string | null;
+  shortfallSegments: number;
+  invalidSample: Array<{ rowNumber: number; reason: string }>;
+  preview: Array<{
+    rowNumber: number;
+    phone: string;
+    operator: string;
+    text: string;
+    segments: number;
+    encoding: string;
+  }>;
+}
+
+export interface RejectedSummary {
+  totalHits: number;
+  hits: Array<{ rowNumber: number; phrases: string[] }>;
+}
+
+export interface DeliveryCounts {
+  queued: number;
+  sent: number;
+  confirmed: number;
+  error: number;
+}
+
+export interface Shipment {
+  id: number;
+  externalRef: string;
+  category: string;
+  fileName: string;
+  status: ShipmentStatus;
+  summary: ShipmentSummary | RejectedSummary | null;
+  errorMessage: string | null;
+  scheduledAt: string | null;
+  includeDuplicates: boolean;
+  billedSegments: number | null;
+  billedBs: string | null;
+  createdAt: string;
+  delivery: DeliveryCounts | null;
+}
+
+export interface ShipmentListRow extends Omit<Shipment, 'summary'> {
+  responsible: string;
+  counts: { valid: number | null; segments: number | null };
+}
+
+/** Sube un archivo como multipart/form-data (sin Content-Type: el navegador pone el boundary). */
+export async function upload<T>(url: string, file: File, fields: Record<string, string> = {}) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) if (v) form.append(k, v);
+  form.append('file', file);
+  const res = await fetch(url, { method: 'POST', body: form, credentials: 'same-origin' });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: { code?: string; message?: string };
+  };
+  if (!res.ok) {
+    if (res.status === 403) window.dispatchEvent(new Event('dinama:forbidden'));
+    const { code, message, ...extra } = (data.error ?? {}) as Record<string, unknown>;
+    throw new ApiError(
+      res.status,
+      String(code ?? 'error'),
+      String(message ?? 'Error inesperado'),
+      extra,
+    );
+  }
+  return data as T;
+}

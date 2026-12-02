@@ -6,6 +6,7 @@ import { parse, requireCompanyId, requireUser } from '../http.js';
 import { cancelShipment, confirmShipment } from '../services/shipmentBilling.js';
 import {
   createShipment,
+  deliveryCounts,
   getShipment,
   listRows,
   listShipments,
@@ -75,7 +76,9 @@ export const shipmentRoutes =
     app.get('/api/shipments/:id', async (req) => {
       const companyId = requireCompanyId(req);
       const { id } = parse(idParam, req.params);
-      return publicShipment(await getShipment(ctx, companyId, id));
+      const shipment = await getShipment(ctx, companyId, id);
+      const delivery = (await deliveryCounts(ctx, [id])).get(id) ?? null;
+      return { ...publicShipment(shipment), delivery };
     });
 
     app.get('/api/shipments/:id/rows', async (req) => {

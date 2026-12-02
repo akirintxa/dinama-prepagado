@@ -9,6 +9,8 @@ import { AdminRecharges } from './pages/AdminRecharges';
 import { Account } from './pages/Account';
 import { ClientHome } from './pages/ClientHome';
 import { ClientUsers } from './pages/ClientUsers';
+import { MyShipments } from './pages/MyShipments';
+import { NewShipment } from './pages/NewShipment';
 import { Forgot, Login, Reset } from './pages/AuthPages';
 
 function Shell({ me }: { me: Me }) {
@@ -36,10 +38,12 @@ function Shell({ me }: { me: Me }) {
             <>
               <div className="grp">{me.company?.name ?? 'Mi empresa'}</div>
               <NavLink to="/inicio">Inicio y saldo</NavLink>
+              <NavLink to="/envios/nuevo">Nuevo envío</NavLink>
+              <NavLink to="/envios" end>
+                Mis envíos
+              </NavLink>
               {me.role === 'company_admin' && <NavLink to="/usuarios">Usuarios</NavLink>}
               <div className="grp">Próximamente</div>
-              <div className="soon">Nuevo envío</div>
-              <div className="soon">Mis envíos</div>
               <div className="soon">Listas de distribución</div>
             </>
           )}
@@ -89,6 +93,8 @@ export function App() {
         <Route path="/admin/catalogo" element={<AdminCatalog />} />
         <Route path="/inicio" element={<ClientHome />} />
         <Route path="/usuarios" element={<ClientUsers />} />
+        <Route path="/envios/nuevo" element={<NewShipment />} />
+        <Route path="/envios" element={<MyShipments />} />
         <Route path="/cuenta" element={<Account />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

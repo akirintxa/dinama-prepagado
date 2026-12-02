@@ -61,12 +61,15 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
   if (!company) return;
 
   let apiKey = '';
+  let keyProblem = 'La empresa no tiene API key de Dinama';
   try {
     apiKey = company.apiKeyEnc
       ? decryptSecret(company.apiKeyEnc, ctx.config.SECRET_ENCRYPTION_KEY)
       : '';
-  } catch {
-    apiKey = '';
+  } catch (err) {
+    // La llave guardada no se puede leer (p. ej. cambió SECRET_ENCRYPTION_KEY): se distingue de "sin API key".
+    keyProblem = 'No se pudo leer la API key de la empresa; vuelva a cargarla en su ficha';
+    ctx.logError?.(err, `No se pudo descifrar la API key de la empresa ${company.id}`);
   }
 
   const states = shipment.includeDuplicates
@@ -132,7 +135,11 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
           }),
         );
       }
-      const result = await sendWithRetries(ctx, { apiKey, serviceSid: company.serviceSid }, block);
+      const result = await sendWithRetries(
+        ctx,
+        { apiKey, serviceSid: company.serviceSid, keyProblem },
+        block,
+      );
       const blockIds = block.map((m) => m.messageId);
       if (result.ok) {
         await markBlock(ctx, shipmentId, blockIds, { status: 'sent', sentAt: ctx.now() });
@@ -153,10 +160,10 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
 
 async function sendWithRetries(
   ctx: AppContext,
-  creds: { apiKey: string; serviceSid: string },
+  creds: { apiKey: string; serviceSid: string; keyProblem: string },
   block: OutgoingMessage[],
 ): Promise<{ ok: true } | { ok: false; detail: string }> {
-  if (creds.apiKey === '') return { ok: false, detail: 'La empresa no tiene API key de Dinama' };
+  if (creds.apiKey === '') return { ok: false, detail: creds.keyProblem };
   const delays = retryDelays(ctx);
   let detail = '';
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {

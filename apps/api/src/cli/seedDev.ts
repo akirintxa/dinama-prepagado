@@ -1,13 +1,15 @@
 import { companies, products, users, operatorRates } from '@dinama/db';
 import { eq } from 'drizzle-orm';
 import { createContext } from '../bootstrap.js';
-import { encryptSecret, randomToken } from '../crypto.js';
+import { encryptSecret } from '../crypto.js';
 import { hashPassword } from '../password.js';
 import { today } from '../services/bcv.js';
 
 // Datos de DEMOSTRACIÓN para el ambiente local. No usar en producción.
 // Claves de las cuentas de ejemplo: ver README ("Cuentas de demostración").
 const DEMO_PASSWORD = 'Demo-Dinama-2026';
+// Token fijo (solo demostración) para que el simulador de Dinama sepa a qué URL mandar los avisos de entrega.
+const DEMO_WEBHOOK_TOKEN = 'demo-webhook-token-0001';
 
 const { ctx, close } = createContext();
 try {
@@ -44,9 +46,18 @@ try {
       apiKeyEnc: encryptSecret('api-key-de-demostracion', ctx.config.SECRET_ENCRYPTION_KEY),
       keyword: 'DEMO',
       maxUsers: 3,
-      webhookToken: randomToken(24),
+      webhookToken: DEMO_WEBHOOK_TOKEN,
     });
     [company] = await ctx.db.select().from(companies).where(eq(companies.id, res.insertId));
+  } else {
+    // Se vuelven a guardar la API key y el token del webhook de demostración (la llave de cifrado pudo cambiar).
+    await ctx.db
+      .update(companies)
+      .set({
+        apiKeyEnc: encryptSecret('api-key-de-demostracion', ctx.config.SECRET_ENCRYPTION_KEY),
+        webhookToken: DEMO_WEBHOOK_TOKEN,
+      })
+      .where(eq(companies.id, company.id));
   }
   await upsertUser('cliente.admin@empresa.demo', 'Ana Admin (demo)', 'company_admin', company!.id);
   await upsertUser(

@@ -35,6 +35,8 @@ docker compose -f infra/docker-compose.dev.yml --env-file infra/.env --profile a
   - Administrador de empresa: `cliente.admin@empresa.demo`
   - Usuario de empresa: `cliente.usuario@empresa.demo`
 - Sin demo, cree el primer administrador con `pnpm admin:create`.
+- Los envíos salen contra un **simulador de Dinama** (servicio `dinama-sim`, puerto 4010): acepta los envíos y manda los avisos de entrega al webhook de la empresa demo (un 5 % queda "con error"; se cambia con `SIM_ERROR_RATE`). Ajustes: `SIM_DLR_DELAY_MS`, `SIM_CALLBACK_URL`.
+- Los Excel cargados se guardan en el volumen `uploads_data`.
 - La tasa BCV se consulta a DolarApi; si no hay acceso, el administrador la carga a mano (con motivo).
 
 Si el puerto 3306 ya está en uso, cambie `MYSQL_PORT` en `infra/.env` y el puerto de `DATABASE_URL`.

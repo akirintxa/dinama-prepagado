@@ -199,6 +199,16 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
       expect(await byStatus(id)).toEqual({ confirmed: 1, error: 2 });
     });
 
+    it('el detalle y la lista muestran cuántos mensajes salieron, se entregaron o fallaron', async () => {
+      const { id, token, ids } = await sentShipment();
+      await dlr(token, { messageId: ids[0], statusCode: 10 });
+      await dlr(token, { messageId: ids[1], statusCode: 100 });
+      const detail = (await h.request(cli, 'GET', `/api/shipments/${id}`)).json();
+      expect(detail.delivery).toEqual({ queued: 0, sent: 1, confirmed: 1, error: 1 });
+      const list = (await h.request(cli, 'GET', '/api/shipments')).json();
+      expect(list[0].delivery).toEqual({ queued: 0, sent: 1, confirmed: 1, error: 1 });
+    });
+
     it('un aviso repetido o tardío no cambia un estado final', async () => {
       const { id, token, ids } = await sentShipment();
       await dlr(token, { messageId: ids[0], statusCode: 10 });
