@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { get, post, type Company } from '../api';
 import { fmtBs } from '../format';
-import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
+import { ActionBar, ErrorBox, Field, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
 
 const empty = {
   rif: '',
@@ -20,7 +20,7 @@ const empty = {
 export function AdminCompanies() {
   const nav = useNavigate();
   const [search, setSearch] = useState('');
-  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useTab(['lista', 'nueva'] as const);
   const [form, setForm] = useState(empty);
   const companies = useQuery({
     queryKey: ['companies', search],
@@ -52,20 +52,27 @@ export function AdminCompanies() {
         title="Empresas"
         subtitle="Clientes prepago, con su serviceSid, keyword y usuarios."
       >
-        <input
-          className="search"
-          placeholder="Buscar por nombre, RIF o keyword"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <button className="btn pri" onClick={() => setOpen(!open)}>
-          {open ? 'Cerrar' : 'Nueva empresa'}
-        </button>
+        {tab === 'lista' && (
+          <input
+            className="search"
+            placeholder="Buscar por nombre, RIF o keyword"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        )}
       </PageHead>
-      {open && (
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'lista', label: 'Empresas', count: companies.data?.length },
+          { key: 'nueva', label: 'Nueva empresa' },
+        ]}
+      />
+      {tab === 'nueva' && (
         <form
+          id="company-new-form"
           className="card stack"
-          style={{ marginBottom: 14 }}
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate(undefined);
@@ -121,57 +128,63 @@ export function AdminCompanies() {
             </Field>
           </div>
           <ErrorBox error={create.error} />
-          <div>
-            <button className="btn pri" disabled={create.isPending}>
-              Crear empresa
-            </button>
-          </div>
         </form>
       )}
+      {tab === 'nueva' && (
+        <ActionBar
+          form="company-new-form"
+          okLabel="Crear empresa"
+          dirty={JSON.stringify(form) !== JSON.stringify(empty)}
+          pending={create.isPending}
+          onCancel={() => setForm(empty)}
+        />
+      )}
       <ErrorBox error={companies.error} />
-      <div className="card tw">
-        <table>
-          <thead>
-            <tr>
-              <th>Empresa</th>
-              <th>RIF</th>
-              <th>Keyword</th>
-              <th>serviceSID</th>
-              <th className="r">Usuarios</th>
-              <th className="r">Saldo</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {companies.data?.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <Link className="lnk" to={`/admin/empresas/${c.id}`}>
-                    {c.name}
-                  </Link>
-                </td>
-                <td className="mono">{c.rif}</td>
-                <td>{c.keyword || '—'}</td>
-                <td className="mono">{c.serviceSid}</td>
-                <td className="r num">
-                  {c.activeUsers}/{c.maxUsers}
-                </td>
-                <td className="r num">{fmtBs(c.balanceBs)}</td>
-                <td>
-                  {c.active ? <Pill tone="ok">Activa</Pill> : <Pill tone="mut">Inactiva</Pill>}
-                </td>
-              </tr>
-            ))}
-            {companies.isSuccess && companies.data.length === 0 && (
+      {tab === 'lista' && (
+        <div className="card tw">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={7} className="note">
-                  No hay empresas. Cree la primera con "Nueva empresa".
-                </td>
+                <th>Empresa</th>
+                <th>RIF</th>
+                <th>Keyword</th>
+                <th>serviceSID</th>
+                <th className="r">Usuarios</th>
+                <th className="r">Saldo</th>
+                <th>Estado</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {companies.data?.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <Link className="lnk" to={`/admin/empresas/${c.id}`}>
+                      {c.name}
+                    </Link>
+                  </td>
+                  <td className="mono">{c.rif}</td>
+                  <td>{c.keyword || '—'}</td>
+                  <td className="mono">{c.serviceSid}</td>
+                  <td className="r num">
+                    {c.activeUsers}/{c.maxUsers}
+                  </td>
+                  <td className="r num">{fmtBs(c.balanceBs)}</td>
+                  <td>
+                    {c.active ? <Pill tone="ok">Activa</Pill> : <Pill tone="mut">Inactiva</Pill>}
+                  </td>
+                </tr>
+              ))}
+              {companies.isSuccess && companies.data.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="note">
+                    No hay empresas. Cree la primera con "Nueva empresa".
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }

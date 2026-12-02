@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { get, post, type ShipmentListRow } from '../api';
 import { fmtBs, fmtDateTime, fmtInt, SHIPMENT_STATUS_LABEL, SHIPMENT_STATUS_TONE } from '../format';
-import { ErrorBox, OkMsg, PageHead, Pill, useAction } from '../ui';
+import { Link } from 'react-router-dom';
+import { ErrorBox, OkMsg, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
 
 export function MyShipments() {
   const list = useQuery({
@@ -17,11 +18,30 @@ export function MyShipments() {
     (id: number) => post<{ refundedBs: string }>(`/api/shipments/${id}/cancel`),
     [['shipments'], ['balance']],
   );
+  const all = list.data ?? [];
+  const [tab, setTab] = useTab(['todos', 'agendados', 'errores'] as const);
+  const withErrors = (s: ShipmentListRow) => s.status === 'failed' || (s.delivery?.error ?? 0) > 0;
+  const scheduled = all.filter((s) => s.status === 'scheduled');
+  const failed = all.filter(withErrors);
+  const rows = tab === 'agendados' ? scheduled : tab === 'errores' ? failed : all;
   return (
     <>
       <PageHead
         title="Mis envíos"
         subtitle="Estado de cada envío de su empresa: quién lo cargó, cuánto costó y cómo va la entrega."
+      >
+        <Link className="btn pri" to="/envios/nuevo">
+          Nuevo envío
+        </Link>
+      </PageHead>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'todos', label: 'Todos', count: all.length },
+          { key: 'agendados', label: 'Agendados', count: scheduled.length },
+          { key: 'errores', label: 'Con errores', count: failed.length },
+        ]}
       />
       <ErrorBox error={list.error ?? cancel.error} />
       <OkMsg show={cancel.isSuccess} when={cancel.submittedAt}>
@@ -44,7 +64,7 @@ export function MyShipments() {
               </tr>
             </thead>
             <tbody>
-              {list.data?.map((s) => (
+              {rows.map((s) => (
                 <tr key={s.id}>
                   <td>{fmtDateTime(s.createdAt)}</td>
                   <td>
@@ -92,10 +112,10 @@ export function MyShipments() {
                   </td>
                 </tr>
               ))}
-              {list.isSuccess && list.data.length === 0 && (
+              {list.isSuccess && rows.length === 0 && (
                 <tr>
                   <td colSpan={9} className="note">
-                    Aún no ha cargado envíos.
+                    {tab === 'todos' ? 'Aún no ha cargado envíos.' : 'No hay envíos en esta vista.'}
                   </td>
                 </tr>
               )}
