@@ -1,11 +1,12 @@
 /**
- * ⚠️ SUPUESTO: nombres de campos provisionales, iguales a apps/api/src/services/dinamaContract.ts.
- * Cuando se confirme el formato real de Dinama, se cambian en ambos archivos.
+ * Mismo contrato que apps/api/src/services/dinamaContract.ts (documentación pública de Dinama).
+ * Cada mensaje trae `recipient`, `message` y `messageId`; la respuesta es un ack y el aviso de
+ * entrega es un receipt con statusCode 10 (recibido) o 100 (no despachado).
  */
 export interface SimMessage {
-  messageId: string;
-  destination: string;
-  text: string;
+  recipient: string;
+  message: string;
+  messageId?: string;
 }
 export interface SimBatchBody {
   type?: string;
@@ -13,3 +14,9 @@ export interface SimBatchBody {
   requestDeliveryStatus?: boolean;
   messages?: SimMessage[];
 }
+
+export const ack = (errorCode: number, errorDescription: string) => ({
+  type: 'ack',
+  errorCode,
+  errorDescription,
+});

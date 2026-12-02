@@ -1,5 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { SimBatchBody } from './contract.js';
+import { ack, type SimBatchBody } from './contract.js';
 
 export interface SimBehavior {
   /** normal: acepta; drop: corta la conexión sin responder; api_error: responde errorCode≠0; gateway_error: responde 503. */
@@ -20,7 +20,7 @@ export interface Sim {
   app: FastifyInstance;
   behavior: SimBehavior;
   /** Lotes recibidos (solo los aceptados). */
-  received: Array<{ serviceSID?: string; messageIds: string[] }>;
+  received: Array<{ serviceSID?: string; messageIds: string[]; recipients: string[] }>;
 }
 
 export function defaultBehavior(env: NodeJS.ProcessEnv = process.env): SimBehavior {
@@ -50,32 +50,42 @@ export function buildSim(initial: Partial<SimBehavior> = {}): Sim {
     }
     if (behavior.mode === 'gateway_error') return reply.status(503).send({ error: 'unavailable' });
     if (behavior.apiKey && req.headers['x-api-key'] !== behavior.apiKey)
-      return reply.status(401).send({ errorCode: 100, errorMessage: 'API key inválida' });
+      return reply.status(401).send(ack(2, 'No autorizado'));
     const body = req.body as SimBatchBody;
     if (behavior.mode === 'api_error' || !Array.isArray(body?.messages))
-      return reply.status(200).send({ errorCode: 101, errorMessage: 'Solicitud inválida' });
+      return reply.status(200).send(ack(100, 'Formato JSON inválido'));
     if (body.messages.length > 10_000)
-      return reply.status(200).send({ errorCode: 101, errorMessage: 'Demasiados mensajes' });
+      return reply.status(200).send(ack(101, 'Demasiados mensajes'));
 
     received.push({
       serviceSID: body.serviceSID,
-      messageIds: body.messages.map((m) => m.messageId),
+      messageIds: body.messages.map((m) => m.messageId ?? ''),
+      recipients: body.messages.map((m) => m.recipient),
     });
     if (behavior.dlrDelayMs !== null && behavior.callbackUrl) {
-      const ids = body.messages.map((m) => m.messageId);
+      const items = body.messages
+        .filter((m) => m.messageId)
+        .map((m) => ({ messageId: m.messageId!, recipient: m.recipient }));
       const serviceSID = body.serviceSID;
       setTimeout(() => {
-        for (const messageId of ids) {
+        for (const { messageId, recipient } of items) {
           const statusCode = Math.random() < behavior.errorRate ? 100 : 10;
           void fetch(behavior.callbackUrl, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ messageId, statusCode, serviceSID }),
+            body: JSON.stringify({
+              type: 'receipt',
+              serviceSID,
+              recipient,
+              messageId,
+              statusCode,
+              statusDescription: statusCode === 10 ? 'Mensaje recibido' : 'Mensaje no despachado',
+            }),
           }).catch(() => undefined);
         }
       }, behavior.dlrDelayMs!);
     }
-    return { errorCode: 0, errorMessage: 'OK' };
+    return ack(0, 'OK');
   });
 
   return { app, behavior, received };
