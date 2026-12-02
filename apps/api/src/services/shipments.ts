@@ -5,7 +5,6 @@ import {
   caracasDate,
   dec,
   parseShipmentFile,
-  planDebit,
   TemplateError,
   validateShipment,
   type MessageRow,
@@ -13,8 +12,6 @@ import {
 import {
   companies,
   forbiddenPhrases,
-  lotBalances,
-  lots,
   optoutNumbers,
   rejectedUploads,
   shipments,
@@ -25,6 +22,7 @@ import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { audit } from './audit.js';
+import { loadDebitLots, planForSegments } from './shipmentBilling.js';
 
 type ShipmentRow = typeof shipments.$inferSelect;
 
@@ -219,23 +217,10 @@ async function buildSummary(
   templateType: string,
   result: Extract<ReturnType<typeof validateShipment>, { status: 'ok' }>,
 ): Promise<ShipmentSummary> {
-  const lotRows = await ctx.db
-    .select({
-      id: lots.id,
-      unitPriceBs: lots.unitPriceBs,
-      balanceBs: lotBalances.balanceBs,
-    })
-    .from(lots)
-    .innerJoin(lotBalances, eq(lotBalances.lotId, lots.id))
-    .where(eq(lots.companyId, companyId))
-    .orderBy(asc(lots.createdAt), asc(lots.id));
+  const lotRows = await loadDebitLots(ctx.db, companyId);
   const [company] = await ctx.db.select().from(companies).where(eq(companies.id, companyId));
   const available = lotRows.reduce((acc, l) => acc.plus(l.balanceBs), dec(0));
-  const plan = planDebit(
-    lotRows.map((l) => ({ id: String(l.id), balanceBs: l.balanceBs, unitPriceBs: l.unitPriceBs })),
-    result.totalSegments,
-    { overdraftHeadroomBs: company?.overdraftLimitBs ?? 0 },
-  );
+  const plan = planForSegments(lotRows, result.totalSegments, company?.overdraftLimitBs ?? '0');
   return {
     templateType,
     totalRows: result.totalRows,
