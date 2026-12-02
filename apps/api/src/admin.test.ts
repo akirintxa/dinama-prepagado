@@ -179,6 +179,8 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       });
       expect(third.statusCode).toBe(409);
       expect(third.json().error.code).toBe('max_users_reached');
+      // Con máximo 2 todavía se puede pedir al admin Dinama que lo suba.
+      expect(third.json().error.message).toContain('Solo el admin Dinama puede aumentarlo');
       // El admin de empresa no puede subir su propio máximo.
       expect(
         (await h.request(cookie, 'PATCH', `/api/admin/companies/${c.id}`, { maxUsers: 3 }))
@@ -197,6 +199,11 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
         name: 'Cuarto',
       });
       expect(fourth.statusCode).toBe(409);
+      // Con el tope de 3 no hay a quién pedirle más: el mensaje lo dice sin sugerir aumentarlo.
+      const message = fourth.json().error.message as string;
+      expect(message).toContain('máximo de 3 usuarios activos');
+      expect(message).toContain('el máximo que admite el portal');
+      expect(message).not.toContain('aumentarlo');
       // No se puede bajar el máximo por debajo de los usuarios activos.
       expect(
         (await h.request(admin, 'PATCH', `/api/admin/companies/${c.id}`, { maxUsers: 2 }))
