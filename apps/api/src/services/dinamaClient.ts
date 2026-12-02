@@ -61,7 +61,12 @@ export async function sendBatch(
     const body = await res.json().catch(() => null);
     if (!res.ok) return { kind: 'api_error', detail: `Dinama respondió ${res.status}` };
     const ack = parseAck(body);
-    return ack.ok ? { kind: 'ok' } : { kind: 'api_error', detail: `errorCode ${ack.errorCode}` };
+    return ack.ok
+      ? { kind: 'ok' }
+      : {
+          kind: 'api_error',
+          detail: `errorCode ${ack.errorCode}${ack.description ? `: ${ack.description}` : ''}`,
+        };
   } catch (err) {
     const aborted = (err as { name?: string }).name === 'AbortError';
     return {

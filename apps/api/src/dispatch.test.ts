@@ -117,6 +117,40 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
     expect(Number(after.consumedBs)).toBeGreaterThan(0);
   });
 
+  it('manda a Dinama el formato real: recipient, message y messageId, con acuse y sin sendDate', async () => {
+    await confirmed(2);
+    const raw: unknown[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      raw.push({ url: String(url), headers: init?.headers, body: JSON.parse(String(init?.body)) });
+      return real(url, init);
+    }) as typeof fetch;
+    try {
+      await runSchedulerTick(h.ctx);
+    } finally {
+      globalThis.fetch = real;
+    }
+    const [call] = raw as Array<{
+      url: string;
+      headers: Record<string, string>;
+      body: Record<string, unknown> & { messages: Array<Record<string, string>> };
+    }>;
+    expect(call!.url).toContain('/services/messages?countryCod=VE');
+    expect(call!.headers['x-api-key']).toBe(API_KEY);
+    expect(call!.body).toMatchObject({
+      type: 'notifyBatch',
+      serviceSID: 'SID1',
+      requestDeliveryStatus: true,
+      allowConcat: true,
+    });
+    expect(call!.body.sendDate).toBeUndefined();
+    expect(call!.body.messages[0]).toEqual({
+      recipient: '584121000000',
+      message: 'Hola',
+      messageId: expect.stringMatching(/^S\d+-R\d+$/),
+    });
+  });
+
   it('lo reservado no se cuenta como consumido hasta que el envío sale', async () => {
     await confirmed(10, { scheduledAt: '2026-12-03T09:00' });
     const b = await balance();
@@ -191,9 +225,16 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
 
     it('statusCode 10 confirma y 100 u otro marca Error', async () => {
       const { id, token, ids } = await sentShipment();
-      expect(
-        (await dlr(token, { messageId: ids[0], statusCode: 10, serviceSID: 'SID1' })).json().status,
-      ).toBe('ack');
+      const first = await dlr(token, {
+        type: 'receipt',
+        serviceSID: 'SID1',
+        recipient: '584121000000',
+        messageId: ids[0],
+        statusCode: 10,
+        statusDescription: 'Mensaje recibido',
+      });
+      // Dinama espera como respuesta un ack con errorCode 0.
+      expect(first.json()).toEqual({ type: 'ack', errorCode: 0, errorDescription: 'OK' });
       await dlr(token, { messageId: ids[1], statusCode: 100, serviceSID: 'SID1' });
       await dlr(token, { messageId: ids[2], statusCode: 37 });
       expect(await byStatus(id)).toEqual({ confirmed: 1, error: 2 });
@@ -214,7 +255,6 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
       await dlr(token, { messageId: ids[0], statusCode: 10 });
       const again = await dlr(token, { messageId: ids[0], statusCode: 100 });
       expect(again.statusCode).toBe(200);
-      expect(again.json().updated).toBe(0);
       expect(await byStatus(id)).toEqual({ confirmed: 1, sent: 2 });
     });
 
@@ -242,7 +282,7 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
       ).json();
       const [row] = await h.ctx.db.select().from(companies).where(eq(companies.id, other.id));
       const res = await dlr(row!.webhookToken, { messageId: ids[0], statusCode: 10 });
-      expect(res.json().updated).toBe(0);
+      expect(res.statusCode).toBe(200);
       expect(await byStatus(id)).toEqual({ sent: 3 });
     });
   });
