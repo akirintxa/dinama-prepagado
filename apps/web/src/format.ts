@@ -57,7 +57,7 @@ export const SHIPMENT_STATUS_LABEL = {
   scheduled: 'Agendado',
   processing: 'En proceso',
   sent: 'Despachado',
-  suspended: 'Suspendido',
+  suspended: 'Cancelado',
 } as const;
 
 export const SHIPMENT_STATUS_TONE = {

@@ -412,6 +412,19 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       });
     });
 
+    it('una referencia de pago repetida se rechaza con un error claro (RF-10)', async () => {
+      const c = await newCompany();
+      const pid = await setupPricing();
+      const body = { companyId: c.id, productId: pid, reference: 'PAGO-UNICO' };
+      expect((await post(admin, '/api/admin/recharges', body)).statusCode).toBe(201);
+      const again = await post(admin, '/api/admin/recharges', body);
+      expect(again.statusCode).toBe(409);
+      expect(again.json().error.code).toBe('reference_duplicate');
+      expect(again.json().error.message).toContain('PAGO-UNICO');
+      const other = await post(admin, '/api/admin/recharges', { ...body, reference: 'PAGO-OTRO' });
+      expect(other.statusCode).toBe(201);
+    });
+
     it('si el pago se registra días después usa la tasa del día del pago (y el fin de semana, la del último día hábil)', async () => {
       const c = await newCompany();
       const pid = await setupPricing();
