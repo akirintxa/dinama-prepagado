@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ApiError } from './api';
 
 export const errorText = (err: unknown) =>
@@ -51,6 +51,24 @@ export function PageHead({
       </div>
       {children && <div className="row">{children}</div>}
     </div>
+  );
+}
+
+/** Campo de contraseña con botón para ver u ocultar los caracteres. */
+export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="pw">
+      <input {...props} type={shown ? 'text' : 'password'} />
+      <button
+        type="button"
+        className="pw-toggle"
+        aria-pressed={shown}
+        onClick={() => setShown(!shown)}
+      >
+        {shown ? 'Ocultar' : 'Ver'}
+      </button>
+    </span>
   );
 }
 

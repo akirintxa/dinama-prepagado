@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { post } from '../api';
-import { ErrorBox, Field, PageHead, useAction } from '../ui';
+import { ErrorBox, Field, PageHead, PasswordInput, useAction } from '../ui';
 
 export function Account() {
   const [current, setCurrent] = useState('');
@@ -28,8 +28,7 @@ export function Account() {
         }}
       >
         <Field label="Contraseña actual">
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
@@ -37,8 +36,7 @@ export function Account() {
           />
         </Field>
         <Field label="Contraseña nueva (mínimo 10, con letras y números)">
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={next}
             onChange={(e) => setNext(e.target.value)}

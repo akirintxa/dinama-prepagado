@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { post } from '../api';
-import { ErrorBox, Field, useAction } from '../ui';
+import { ErrorBox, Field, PasswordInput, useAction } from '../ui';
 
 function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -50,8 +50,7 @@ export function Login() {
           />
         </Field>
         <Field label="Contraseña">
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -146,8 +145,7 @@ export function Reset() {
             se desbloquea la cuenta.
           </p>
           <Field label="Contraseña nueva">
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -155,8 +153,7 @@ export function Reset() {
             />
           </Field>
           <Field label="Repita la contraseña">
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={again}
               onChange={(e) => setAgain(e.target.value)}
