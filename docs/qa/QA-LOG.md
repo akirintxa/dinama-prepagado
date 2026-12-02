@@ -61,3 +61,22 @@ Entorno: API y web con pnpm, MySQL/Redis/Mailpit en Docker (el build de imágene
 
 - OK (API): fecha sin tasa propia usa la última tasa anterior (25-nov usa la del 20-nov a 50; `bcvFallbackFrom` indica la fecha pedida); fecha con tasa propia no marca arrastre; fecha anterior a toda tasa sigue bloqueando; fecha futura se rechaza; el lote registrado conserva la tasa usada aunque se cargue luego una tasa intermedia.
 - Decisión del 2026-12-02 verificada: **cerrada**.
+
+## Ronda 2026-12-02 (PRs 86 y 88: rebanada B1 y B2, envíos)
+
+Probado solo por API (aún no hay pantalla de envíos) con Excel generados con las plantillas simple y con #dato#. **Sin bugs.**
+
+- OK: carga responde 202 y valida en segundo plano; filas por estado (válidas, inválidas, duplicadas, en lista de exclusión); plantilla con #dato1-3# y dato ausente queda vacío.
+- OK: rechazos de archivo (no .xlsx, vacío, .xlsx corrupto, sin archivo, identificador repetido 409); frase prohibida (sin importar mayúsculas ni acentos) rechaza el archivo completo, no cobra y envía correo a soporte; el cliente no puede administrar frases (403).
+- OK: confirmar reserva el saldo por lote (FIFO), no permite confirmar dos veces (409) y dos confirmaciones simultáneas cobran una sola vez.
+- OK: agenda con fecha futura; pasada, inválida y a más de 30 días se rechazan; cancelar devuelve el saldo con un asiento `refund` (el ledger solo inserta, nunca actualiza); no se puede cancelar dos veces.
+- OK: duplicados excluidos por defecto y cobrados solo con `includeDuplicates`; mensajes de más de un segmento exigen `acceptSegments` (200 caracteres = 2 segmentos).
+- OK: saldo insuficiente responde 409 con faltante (41.000 mensajes contra 39.992 segmentos disponibles) sin tocar el saldo.
+- OK: aislamiento entre empresas (404 al ver, confirmar o cancelar envíos de otra) y el administrador Dinama recibe 403 en las rutas de envíos de cliente.
+
+### Observaciones para el equipo (no son bugs, a confirmar o cuidar en la pantalla)
+
+1. Las filas inválidas devuelven `reason` como código (p. ej. `bad_length`); la pantalla debe traducirlo a un mensaje claro en español.
+2. Un envío cancelado queda en estado `suspended`. Confirmar si ese es el nombre deseado para el usuario (¿"Cancelado"?).
+3. En el saldo, `consumedBs` incluye lo reservado (tras confirmar, consumido = reservado). La pantalla no debe sumarlos.
+4. Un envío inmediato queda `scheduled` con la hora actual y todavía se puede cancelar; volver a probar cuando exista el envío real.
