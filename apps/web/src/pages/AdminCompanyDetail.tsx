@@ -220,7 +220,9 @@ export function AdminCompanyDetail() {
                 >
                   <input
                     type="password"
-                    autoComplete="off"
+                    autoComplete="new-password"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
                     value={form.apiKey}
                     onChange={set('apiKey')}
                     placeholder={c.hasApiKey ? '••••••••' : ''}
