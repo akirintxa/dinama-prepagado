@@ -105,8 +105,8 @@ services:
       PORT: 4010
       SIM_DLR_DELAY_MS: ${SIM_DLR_DELAY_MS:-3000}
       SIM_ERROR_RATE: ${SIM_ERROR_RATE:-0.05}
-      # La empresa registra en Dinama la URL .../webhooks/dinama/<token>; el simulador usa esta (pegue el token de la ficha de la empresa).
-      SIM_CALLBACK_URL: ${SIM_CALLBACK_URL:-}
+      # Webhook de la empresa demo (token fijo de la siembra). Para otra empresa, ponga su URL .../webhooks/dinama/<token>.
+      SIM_CALLBACK_URL: ${SIM_CALLBACK_URL:-http://api:3000/webhooks/dinama/demo-webhook-token-0001}
     ports:
       - '127.0.0.1:4010:4010'
 

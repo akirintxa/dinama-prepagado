@@ -12,13 +12,14 @@ import {
 import {
   companies,
   forbiddenPhrases,
+  messages,
   optoutNumbers,
   rejectedUploads,
   shipments,
   uploadRows,
   users,
 } from '@dinama/db';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { audit } from './audit.js';
@@ -307,6 +308,37 @@ async function rejectForForbiddenContent(
   }
 }
 
+export interface DeliveryCounts {
+  queued: number;
+  sent: number;
+  confirmed: number;
+  error: number;
+}
+
+/** Mensajes de cada envío por estado (RF-34): lo que salió, se confirmó o falló. */
+export async function deliveryCounts(
+  ctx: Pick<AppContext, 'db'>,
+  shipmentIds: number[],
+): Promise<Map<number, DeliveryCounts>> {
+  const out = new Map<number, DeliveryCounts>();
+  if (shipmentIds.length === 0) return out;
+  const rows = await ctx.db
+    .select({
+      shipmentId: messages.shipmentId,
+      status: messages.status,
+      n: sql<number>`COUNT(*)`,
+    })
+    .from(messages)
+    .where(inArray(messages.shipmentId, shipmentIds))
+    .groupBy(messages.shipmentId, messages.status);
+  for (const r of rows) {
+    const c = out.get(r.shipmentId) ?? { queued: 0, sent: 0, confirmed: 0, error: 0 };
+    c[r.status] = Number(r.n);
+    out.set(r.shipmentId, c);
+  }
+  return out;
+}
+
 export async function getShipment(ctx: AppContext, companyId: number, id: number) {
   const [row] = await ctx.db
     .select()
@@ -324,12 +356,17 @@ export async function listShipments(ctx: AppContext, companyId: number) {
     .where(eq(shipments.companyId, companyId))
     .orderBy(desc(shipments.createdAt), desc(shipments.id))
     .limit(200);
+  const delivery = await deliveryCounts(
+    ctx,
+    rows.map((r) => r.shipment.id),
+  );
   return rows.map((r) => {
     const s = (r.shipment.summary ?? {}) as Partial<ShipmentSummary>;
     return {
       ...publicShipment(r.shipment, r.responsible),
       summary: undefined,
       counts: { valid: s.valid ?? null, segments: s.totalSegments ?? null },
+      delivery: delivery.get(r.shipment.id) ?? null,
     };
   });
 }

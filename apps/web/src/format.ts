@@ -40,3 +40,33 @@ export const OPERATOR_LABEL = {
   movistar: 'Movistar',
   movilnet: 'Movilnet',
 } as const;
+
+export const SHIPMENT_STATUS_LABEL = {
+  validating: 'Validando',
+  ready: 'Listo para confirmar',
+  rejected: 'Rechazado',
+  failed: 'Con error',
+  scheduled: 'Agendado',
+  processing: 'En proceso',
+  sent: 'Despachado',
+  suspended: 'Suspendido',
+} as const;
+
+export const SHIPMENT_STATUS_TONE = {
+  validating: 'info',
+  ready: 'info',
+  rejected: 'bad',
+  failed: 'bad',
+  scheduled: 'warn',
+  processing: 'warn',
+  sent: 'ok',
+  suspended: 'mut',
+} as const;
+
+export const INVALID_REASON_LABEL: Record<string, string> = {
+  empty_phone: 'Teléfono vacío',
+  unreadable_phone: 'Teléfono ilegible',
+  bad_length: 'Largo de teléfono incorrecto',
+  bad_prefix: 'Prefijo de operadora no reconocido',
+  no_message: 'Sin mensaje',
+};
