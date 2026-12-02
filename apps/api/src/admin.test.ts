@@ -1,4 +1,4 @@
-import { companies, ledgerEntries, lotBalances } from '@dinama/db';
+import { auditLog, companies, ledgerEntries, lotBalances, users } from '@dinama/db';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, PASSWORD, type TestHarness } from './testApp.js';
@@ -557,5 +557,47 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       ]),
     );
     expect(JSON.stringify(rows)).not.toContain('clave-secreta-de-dinama');
+  });
+  describe('borrar empresa sin actividad', () => {
+    it('borra la empresa y sus usuarios, cierra sus sesiones y queda en la bitácora', async () => {
+      const c = await newCompany();
+      const uid = await h.seedUser({ email: 'u@uno.test', role: 'company_admin', companyId: c.id });
+      const user = await h.login('u@uno.test');
+      const res = await h.request(admin, 'DELETE', `/api/admin/companies/${c.id}`);
+      expect(res.statusCode).toBe(204);
+      expect((await h.request(admin, 'GET', `/api/admin/companies/${c.id}`)).statusCode).toBe(404);
+      expect((await h.request(user.cookie, 'GET', '/api/auth/me')).statusCode).toBe(401);
+      const left = await h.ctx.db.select().from(users).where(eq(users.id, uid));
+      expect(left).toHaveLength(0);
+      const logs = await h.ctx.db
+        .select()
+        .from(auditLog)
+        .where(eq(auditLog.action, 'company.delete'));
+      expect(logs).toHaveLength(1);
+      expect(JSON.stringify(logs[0]!.data)).not.toContain('clave-secreta-de-dinama');
+    });
+
+    it('no se puede borrar una empresa con recargas: se desactiva', async () => {
+      const c = await newCompany();
+      const pid = await setupPricing();
+      await post(admin, '/api/admin/recharges', {
+        companyId: c.id,
+        productId: pid,
+        reference: 'R1',
+      });
+      const res = await h.request(admin, 'DELETE', `/api/admin/companies/${c.id}`);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe('company_has_activity');
+      expect((await h.request(admin, 'GET', `/api/admin/companies/${c.id}`)).statusCode).toBe(200);
+    });
+
+    it('un cliente no puede borrar empresas', async () => {
+      const c = await newCompany();
+      await h.seedUser({ email: 'a@uno.test', role: 'company_admin', companyId: c.id });
+      const { cookie } = await h.login('a@uno.test');
+      expect((await h.request(cookie, 'DELETE', `/api/admin/companies/${c.id}`)).statusCode).toBe(
+        403,
+      );
+    });
   });
 });

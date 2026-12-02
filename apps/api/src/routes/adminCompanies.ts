@@ -1,5 +1,5 @@
-import { companies, lotBalances, users } from '@dinama/db';
-import { and, eq, like, or, sql } from 'drizzle-orm';
+import { companies, ledgerEntries, lotBalances, lots, passwordTokens, users } from '@dinama/db';
+import { and, eq, inArray, like, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
@@ -195,6 +195,47 @@ export const adminCompanyRoutes =
       });
       const [updated] = await ctx.db.select().from(companies).where(eq(companies.id, id));
       return publicCompany(updated!);
+    });
+
+    // Solo se borra una empresa sin actividad (sin recargas ni movimientos); con actividad se desactiva.
+    // Sus usuarios se borran con ella y la bitácora conserva el rastro.
+    app.delete('/api/admin/companies/:id', async (req, reply) => {
+      admin(req);
+      const { id } = parse(z.object({ id: z.coerce.number().int() }), req.params);
+      const [company] = await ctx.db.select().from(companies).where(eq(companies.id, id));
+      if (!company) throw notFound('Empresa no encontrada');
+      const [lot] = await ctx.db.select({ id: lots.id }).from(lots).where(eq(lots.companyId, id));
+      const [entry] = await ctx.db
+        .select({ id: ledgerEntries.id })
+        .from(ledgerEntries)
+        .where(eq(ledgerEntries.companyId, id));
+      if (lot || entry) {
+        throw conflict(
+          'La empresa tiene recargas o movimientos y no puede borrarse. Puede desactivarla.',
+          'company_has_activity',
+        );
+      }
+      const members = await ctx.db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.companyId, id));
+      const memberIds = members.map((m) => m.id);
+      for (const uid of memberIds) await ctx.sessions.destroyAll(uid);
+      await ctx.db.transaction(async (tx) => {
+        if (memberIds.length) {
+          await tx.delete(passwordTokens).where(inArray(passwordTokens.userId, memberIds));
+          await tx.delete(users).where(eq(users.companyId, id));
+        }
+        await tx.delete(companies).where(eq(companies.id, id));
+      });
+      await audit(ctx, {
+        ...actorOf(req),
+        action: 'company.delete',
+        entity: 'company',
+        entityId: id,
+        data: { rif: company.rif, name: company.name, usersDeleted: memberIds.length },
+      });
+      return reply.status(204).send();
     });
 
     app.get('/api/admin/companies/:id/balance', async (req) => {
