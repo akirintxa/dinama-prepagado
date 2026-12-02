@@ -1,4 +1,4 @@
-import { dec, planDebit, round4, type Dec } from '@dinama/core';
+import { dec, planDebit, planRefund, round4, type Dec } from '@dinama/core';
 import {
   companies,
   ledgerEntries,
@@ -257,4 +257,56 @@ export async function reservedBs(db: DbLike, companyId: number): Promise<string>
     .from(shipments)
     .where(and(eq(shipments.companyId, companyId), eq(shipments.status, 'scheduled')));
   return dec(row?.total ?? '0').toFixed(4);
+}
+
+/**
+ * Devuelve el costo de `segments` mensajes no despachados, repartido entre los lotes de origen
+ * (RF-30). Es idempotente: nunca devuelve más de lo debitado. Debe llamarse dentro de una transacción.
+ */
+export async function refundSegmentsTx(
+  tx: Tx,
+  shipment: { id: number; companyId: number; externalRef: string },
+  segments: number,
+  reason: string,
+  userId: number | null,
+): Promise<{ segments: number; refundedBs: string }> {
+  const allocs = await tx
+    .select()
+    .from(shipmentAllocations)
+    .where(eq(shipmentAllocations.shipmentId, shipment.id))
+    .orderBy(asc(shipmentAllocations.id))
+    .for('update');
+  const plan = planRefund(
+    allocs.map((a) => ({
+      lotId: String(a.lotId),
+      segments: a.segments,
+      unitPriceBs: a.unitPriceBs,
+      refundedSegments: a.refundedSegments,
+    })),
+    segments,
+  );
+  let total = dec(0);
+  for (const e of plan.entries) {
+    const a = allocs[e.index]!;
+    const amount = e.amountBs.toFixed(4);
+    total = total.plus(e.amountBs);
+    await tx.insert(ledgerEntries).values({
+      companyId: shipment.companyId,
+      lotId: a.lotId,
+      type: 'refund',
+      amountBs: amount,
+      shipmentId: shipment.id,
+      userId,
+      reason: `${reason} (${shipment.externalRef})`.slice(0, 255),
+    });
+    await tx
+      .update(lotBalances)
+      .set({ balanceBs: sql`${lotBalances.balanceBs} + ${amount}` })
+      .where(eq(lotBalances.lotId, a.lotId));
+    await tx
+      .update(shipmentAllocations)
+      .set({ refundedSegments: a.refundedSegments + e.segments })
+      .where(eq(shipmentAllocations.id, a.id));
+  }
+  return { segments: plan.refundedSegments, refundedBs: total.toFixed(4) };
 }

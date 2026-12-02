@@ -72,6 +72,7 @@ services:
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-pmtester2022@gmail.com}
       BCV_API_URL: ${BCV_API_URL:-https://ve.dolarapi.com/v1/dolares/oficial}
       UPLOAD_DIR: /data/uploads
+      DINAMA_API_URL: ${DINAMA_API_URL:-http://dinama-sim:4010}
       SEED_DEMO: ${SEED_DEMO:-1}
       TZ: America/Caracas
     volumes:
@@ -92,6 +93,22 @@ services:
       timeout: 5s
       retries: 30
       start_period: 20s
+
+  # Simulador de la API de Dinama: acepta los envíos y manda los avisos de entrega al webhook de la empresa.
+  dinama-sim:
+    profiles: ['app']
+    image: dinama-prepagado-app
+    restart: unless-stopped
+    working_dir: /app
+    command: pnpm --filter @dinama/sim start
+    environment:
+      PORT: 4010
+      SIM_DLR_DELAY_MS: ${SIM_DLR_DELAY_MS:-3000}
+      SIM_ERROR_RATE: ${SIM_ERROR_RATE:-0.05}
+      # La empresa registra en Dinama la URL .../webhooks/dinama/<token>; el simulador usa esta (pegue el token de la ficha de la empresa).
+      SIM_CALLBACK_URL: ${SIM_CALLBACK_URL:-}
+    ports:
+      - '127.0.0.1:4010:4010'
 
   web:
     profiles: ['app']

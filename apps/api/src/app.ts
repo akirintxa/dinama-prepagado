@@ -14,6 +14,7 @@ import { adminFinanceRoutes } from './routes/adminFinance.js';
 import { companyRoutes } from './routes/company.js';
 import { adminForbiddenRoutes } from './routes/adminForbidden.js';
 import { shipmentRoutes } from './routes/shipments.js';
+import { webhookRoutes } from './routes/webhooks.js';
 
 export function buildApp(ctx: AppContext): FastifyInstance {
   const app = Fastify({
@@ -71,6 +72,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   app.register(companyRoutes(ctx));
   app.register(adminForbiddenRoutes(ctx));
   app.register(shipmentRoutes(ctx));
+  app.register(webhookRoutes(ctx));
 
   // Empresas inactivas pueden entrar, pero no enviar (RF-9); se expone en /api/auth/me.
   void companies;

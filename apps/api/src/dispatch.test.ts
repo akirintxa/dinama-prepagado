@@ -1,0 +1,239 @@
+import { buildSim, type Sim } from '@dinama/sim';
+import { buildSimple } from '@dinama/core/testFiles';
+import { companies, ledgerEntries, messages, shipments } from '@dinama/db';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createHarness, type TestHarness } from './testApp.js';
+import { MAX_BLOCK_MESSAGES, splitBlocks } from './services/dinamaClient.js';
+import { runSchedulerTick } from './services/dispatch.js';
+
+describe('bloques del cliente de Dinama (T48)', () => {
+  const mk = (n: number, text = 'Hola') =>
+    Array.from({ length: n }, (_, i) => ({ messageId: `S1-R${i}`, phone: '584121234567', text }));
+  it('un envío de 25.000 se parte en 3 bloques de hasta 10.000', () => {
+    const blocks = splitBlocks(mk(25_000));
+    expect(blocks.map((b) => b.length)).toEqual([MAX_BLOCK_MESSAGES, MAX_BLOCK_MESSAGES, 5_000]);
+  });
+  it('los mensajes largos se parten por tamaño aunque no lleguen a 10.000', () => {
+    const blocks = splitBlocks(mk(3000, 'x'.repeat(1900)), 10_000, 2 * 1024 * 1024);
+    expect(blocks.length).toBeGreaterThan(2);
+    for (const b of blocks)
+      expect(Buffer.byteLength(JSON.stringify(b))).toBeLessThanOrEqual(2 * 1024 * 1024);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', () => {
+  let h: TestHarness;
+  let sim: Sim;
+  let admin: string;
+  let cli: string;
+  let companyId: number;
+  const API_KEY = 'clave-secreta-de-dinama';
+
+  beforeAll(async () => {
+    h = await createHarness();
+    sim = buildSim({ apiKey: API_KEY, dlrDelayMs: null });
+    await sim.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = sim.app.server.address() as { port: number };
+    h.ctx.config.DINAMA_API_URL = `http://127.0.0.1:${addr.port}`;
+    h.ctx.config.DISPATCH_RETRY_DELAYS_MS = '1,1';
+    h.ctx.config.DINAMA_TIMEOUT_MS = 3000;
+  });
+  afterAll(async () => {
+    await sim.app.close();
+    await h.close();
+  });
+  beforeEach(async () => {
+    await h.reset();
+    sim.behavior.mode = 'normal';
+    sim.behavior.hits = 0;
+    sim.received.length = 0;
+    await h.seedUser({ email: 'admin@dinama.test', role: 'dinama_admin' });
+    admin = (await h.login('admin@dinama.test')).cookie;
+    const post = (url: string, body: unknown) => h.request(admin, 'POST', url, body);
+    companyId = (
+      await post('/api/admin/companies', {
+        rif: 'J-12345678-9',
+        name: 'Empresa Uno',
+        serviceSid: 'SID1',
+        apiKey: API_KEY,
+        keyword: 'UNO',
+      })
+    ).json().id;
+    await post('/api/admin/bcv/sync', {});
+    for (const operator of ['digitel', 'movistar', 'movilnet'])
+      await post('/api/admin/tariffs', { operator, rateBs: '1.0436', validFrom: '2026-12-02' });
+    const productId = (
+      await post('/api/admin/products', { name: 'Bolsa 15.000', volume: 15000, priceUsd: '458' })
+    ).json().id;
+    await post('/api/admin/recharges', { companyId, productId, reference: 'REF-1' });
+    await h.seedUser({ email: 'cli@uno.test', role: 'company_admin', companyId });
+    cli = (await h.login('cli@uno.test')).cookie;
+  });
+
+  const balance = async () => (await h.request(cli, 'GET', '/api/balance')).json();
+
+  async function confirmed(n: number, body: Record<string, unknown> = {}) {
+    const rows = Array.from({ length: n }, (_, i): [string, string] => [
+      `0412${String(1000000 + i)}`,
+      'Hola',
+    ]);
+    const created = (await h.upload(cli, await buildSimple(rows))).json();
+    for (let i = 0; i < 100; i++) {
+      const s = (await h.request(cli, 'GET', `/api/shipments/${created.id}`)).json();
+      if (s.status !== 'validating') break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const res = await h.request(cli, 'POST', `/api/shipments/${created.id}/confirm`, body);
+    expect(res.statusCode).toBe(200);
+    return created.id as number;
+  }
+  const shipmentOf = async (id: number) =>
+    (await h.ctx.db.select().from(shipments).where(eq(shipments.id, id)))[0]!;
+  const byStatus = async (id: number) => {
+    const rows = await h.ctx.db.select().from(messages).where(eq(messages.shipmentId, id));
+    return rows.reduce<Record<string, number>>((acc, m) => {
+      acc[m.status] = (acc[m.status] ?? 0) + 1;
+      return acc;
+    }, {});
+  };
+
+  it('el envío agendado no sale antes de su hora y sale a su hora con todos los mensajes Enviados', async () => {
+    const id = await confirmed(10, { scheduledAt: '2026-12-03T09:00' });
+    expect(await runSchedulerTick(h.ctx)).toBe(0);
+    expect((await shipmentOf(id)).status).toBe('scheduled');
+    expect(sim.received).toHaveLength(0);
+
+    h.clock.now = new Date('2026-12-03T13:00:05Z'); // 09:00:05 en Caracas
+    expect(await runSchedulerTick(h.ctx)).toBe(1);
+    expect((await shipmentOf(id)).status).toBe('sent');
+    expect(await byStatus(id)).toEqual({ sent: 10 });
+    expect(sim.received).toHaveLength(1);
+    expect(sim.received[0]!.serviceSID).toBe('SID1');
+    expect(sim.received[0]!.messageIds).toHaveLength(10);
+    expect(new Set(sim.received[0]!.messageIds).size).toBe(10);
+    const after = await balance();
+    expect(after.reservedBs).toBe('0.0000');
+    expect(Number(after.consumedBs)).toBeGreaterThan(0);
+  });
+
+  it('lo reservado no se cuenta como consumido hasta que el envío sale', async () => {
+    await confirmed(10, { scheduledAt: '2026-12-03T09:00' });
+    const b = await balance();
+    expect(Number(b.reservedBs)).toBeGreaterThan(0);
+    expect(b.consumedBs).toBe('0.0000');
+  });
+
+  it('dos pasadas del planificador al mismo tiempo despachan el envío una sola vez', async () => {
+    await confirmed(5);
+    const [a, b] = await Promise.all([runSchedulerTick(h.ctx), runSchedulerTick(h.ctx)]);
+    expect(a + b).toBe(1);
+    expect(sim.received).toHaveLength(1);
+  });
+
+  it('sin respuesta reintenta 3 veces, devuelve el costo y avisa a soporte (RF-30)', async () => {
+    const before = await balance();
+    const id = await confirmed(6);
+    sim.behavior.mode = 'drop';
+    await runSchedulerTick(h.ctx);
+    expect(sim.behavior.hits).toBe(3);
+    const s = await shipmentOf(id);
+    expect(s.status).toBe('failed');
+    expect(s.errorMessage).toMatch(/Error de despacho/);
+    expect(await byStatus(id)).toEqual({ error: 6 });
+    expect((await balance()).availableBs).toBe(before.availableBs);
+    expect(h.mails.some((m) => /Error de despacho/.test(m.subject))).toBe(true);
+    const refunds = await h.ctx.db
+      .select()
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.type, 'refund'));
+    expect(refunds.length).toBeGreaterThan(0);
+  });
+
+  it('un error de la API no se reintenta, pero igual devuelve el costo y alerta (RF-30a)', async () => {
+    const before = await balance();
+    const id = await confirmed(4);
+    sim.behavior.mode = 'api_error';
+    await runSchedulerTick(h.ctx);
+    expect(sim.behavior.hits).toBe(1);
+    expect((await shipmentOf(id)).status).toBe('failed');
+    expect((await balance()).availableBs).toBe(before.availableBs);
+    expect(h.mails.some((m) => /Error de despacho/.test(m.subject))).toBe(true);
+  });
+
+  it('una empresa sin API key no despacha y recupera su saldo', async () => {
+    const before = await balance();
+    const id = await confirmed(3);
+    await h.ctx.db.update(companies).set({ apiKeyEnc: '' }).where(eq(companies.id, companyId));
+    await runSchedulerTick(h.ctx);
+    expect(sim.behavior.hits).toBe(0);
+    expect((await shipmentOf(id)).status).toBe('failed');
+    expect((await balance()).availableBs).toBe(before.availableBs);
+  });
+
+  it('un envío en proceso ya no se puede cancelar', async () => {
+    const id = await confirmed(3);
+    await runSchedulerTick(h.ctx);
+    const res = await h.request(cli, 'POST', `/api/shipments/${id}/cancel`);
+    expect(res.statusCode).toBe(409);
+  });
+
+  describe('avisos de entrega (T53)', () => {
+    async function sentShipment() {
+      const id = await confirmed(3);
+      await runSchedulerTick(h.ctx);
+      const [company] = await h.ctx.db.select().from(companies).where(eq(companies.id, companyId));
+      const msgs = await h.ctx.db.select().from(messages).where(eq(messages.shipmentId, id));
+      return { id, token: company!.webhookToken, ids: msgs.map((m) => m.messageId) };
+    }
+    const dlr = (token: string, body: unknown) =>
+      h.request(null, 'POST', `/webhooks/dinama/${token}`, body);
+
+    it('statusCode 10 confirma y 100 u otro marca Error', async () => {
+      const { id, token, ids } = await sentShipment();
+      expect(
+        (await dlr(token, { messageId: ids[0], statusCode: 10, serviceSID: 'SID1' })).json().status,
+      ).toBe('ack');
+      await dlr(token, { messageId: ids[1], statusCode: 100, serviceSID: 'SID1' });
+      await dlr(token, { messageId: ids[2], statusCode: 37 });
+      expect(await byStatus(id)).toEqual({ confirmed: 1, error: 2 });
+    });
+
+    it('un aviso repetido o tardío no cambia un estado final', async () => {
+      const { id, token, ids } = await sentShipment();
+      await dlr(token, { messageId: ids[0], statusCode: 10 });
+      const again = await dlr(token, { messageId: ids[0], statusCode: 100 });
+      expect(again.statusCode).toBe(200);
+      expect(again.json().updated).toBe(0);
+      expect(await byStatus(id)).toEqual({ confirmed: 1, sent: 2 });
+    });
+
+    it('rechaza token desconocido, aviso inválido y serviceSID de otra empresa', async () => {
+      const { token, ids } = await sentShipment();
+      expect((await dlr('token-falso', { messageId: ids[0], statusCode: 10 })).statusCode).toBe(
+        404,
+      );
+      expect((await dlr(token, { statusCode: 10 })).statusCode).toBe(400);
+      const wrong = await dlr(token, { messageId: ids[0], statusCode: 10, serviceSID: 'OTRO' });
+      expect(wrong.statusCode).toBe(400);
+      expect(wrong.json().error.code).toBe('service_sid_mismatch');
+    });
+
+    it('un aviso de otra empresa no toca mensajes ajenos', async () => {
+      const { id, ids } = await sentShipment();
+      const other = (
+        await h.request(admin, 'POST', '/api/admin/companies', {
+          rif: 'J-99999999-9',
+          name: 'Empresa Dos',
+          serviceSid: 'SID2',
+          apiKey: 'otra-clave',
+          keyword: 'DOS',
+        })
+      ).json();
+      const [row] = await h.ctx.db.select().from(companies).where(eq(companies.id, other.id));
+      const res = await dlr(row!.webhookToken, { messageId: ids[0], statusCode: 10 });
+      expect(res.json().updated).toBe(0);
+      expect(await byStatus(id)).toEqual({ sent: 3 });
+    });
+  });
+});
