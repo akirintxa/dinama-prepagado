@@ -86,6 +86,19 @@ describe.skipIf(!process.env.DATABASE_URL)('administrar la lista negra (RF-39, 4
     expect(l.rows[0].phone).toBe('584121000001');
   });
 
+  it('la búsqueda entiende el formato local y rechaza texto sin dígitos (QA-008)', async () => {
+    await add('04141230010');
+    await add('04121000001');
+    for (const q of ['0414123', '4141230010', '+58 414-123']) {
+      const l = (await list(`?search=${encodeURIComponent(q)}`)).json();
+      expect(l.total, q).toBe(1);
+      expect(l.rows[0].phone).toBe('584141230010');
+    }
+    const bad = await list('?search=abc');
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error.code).toBe('invalid_search');
+  });
+
   it('solo el administrador de Dinama puede usarla', async () => {
     await h.seedUser({ email: 'cli@uno.test', role: 'company_admin', companyId });
     const cli = (await h.login('cli@uno.test')).cookie;
