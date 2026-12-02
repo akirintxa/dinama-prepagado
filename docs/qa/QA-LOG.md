@@ -26,8 +26,10 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
 | QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                                 | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
 | QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte        | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
-| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye | S3 Media  | Abierto | PR 101                                                                     | 2026-12-02 |                    |
-| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                       | S4 Baja   | Abierto | PR 101                                                                     | 2026-12-02 |                    |
+| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye | S3 Media  | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                       | S4 Baja   | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")  | S2 Alta   | Abierto | PR 103                                                                     | 2026-12-02 |                    |
+| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                 | S4 Baja   | Abierto | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -189,3 +191,16 @@ Probado en el navegador con un archivo realista de 73 filas (administrador, clie
 - El estado "Suspendido" pasa a llamarse "Cancelado".
 
 Criterios de QA a verificar en el próximo PR: referencia duplicada rechazada con mensaje claro (y que no se acredite saldo dos veces, también con envíos simultáneos); "Cancelado" en todas las pantallas, filtros y correos; y revisar con desarrollo si el reembolso actual de errores de entrega contradice la decisión de cobrarlos.
+
+## Ronda 2026-12-02 (PRs 102 y 103: referencias únicas, "Cancelado", bajas con Dinama)
+
+Probado con la API y el navegador. **Cerrados QA-003 y QA-004. Bugs nuevos: QA-005 y QA-006.**
+
+- OK (QA-003): al marcar "Incluir duplicados" el costo pasa de Bs 108,00 a Bs 111,60 y el saldo después se ajusta.
+- OK (QA-004): el error dice "Límite de sobregiro (Bs): Monto inválido".
+- OK: una referencia repetida da 409 "Ya existe una recarga con la referencia X", también en minúsculas; la referencia vacía da 400 "La referencia del pago es obligatoria". Para otra empresa con la misma referencia también se rechaza.
+- OK: "Cancelado" aparece en Mis envíos del cliente; ya no queda "Suspendido" en el código.
+- OK (PR 102): la sincronización de bajas trae las bajas, ignora el número de España, junta el número repetido, es idempotente (2.ª llamada: 0 nuevos) y el cliente no puede usarla (403). Un número sincronizado queda excluido en un envío nuevo. Con Dinama sin respuesta devuelve 400 "Tiempo de espera agotado".
+- QA-005: con 5 u 8 peticiones al mismo tiempo con la misma referencia se crearon 2 y hasta 8 recargas (saldo acreditado varias veces). Un doble clic o un reintento puede duplicar dinero. Sugerencia: índice único en `lots.payment_ref` (por empresa o global, según la decisión) y manejar el error de duplicado.
+- QA-006: el guardado funciona (Dinama recibe la clave nueva), pero el formulario no se limpia.
+- Observaciones (S4): la vista previa de una recarga con referencia repetida responde 200 y el error llega solo al confirmar; la referencia ahora es obligatoria (decisión nueva: confirmar con el usuario); las fechas de getOptOut usan hora de Venezuela por suposición y falta la prueba con Dinama real.
