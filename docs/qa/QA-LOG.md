@@ -109,3 +109,13 @@ Probado de punta a punta en el navegador (cliente usuario) con el simulador de D
 2. Un envío cancelado se muestra como "Suspendido". ¿Prefieres "Cancelado"?
 3. Tras "Enviar ahora" la pantalla dice "Quedó agendado" y el envío sale hasta 30 s después (intervalo del planificador). Sugerencia de texto: "Se enviará en unos segundos".
 4. Concordancia: "Incluir también los 1 duplicados (1 segmentos más...)".
+
+## Ronda 2026-12-02 (PR 93: contrato real de Dinama en cliente, webhook y simulador)
+
+Regresión del flujo de envíos con el simulador actualizado. **Sin bugs nuevos.**
+
+- OK: envío inmediato de 20 mensajes despacha y los avisos de entrega llegan (18 entregados, 2 con error con el simulador con fallas); el saldo pasa de reservado a consumido.
+- OK: Dinama caído: 3 intentos, estado "Con error", devolución del costo y mensaje claro.
+- OK: webhook 400 sin cuerpo válido y 404 con token desconocido.
+- OK: en el navegador, Nuevo envío con archivo mixto (validación, aceptar segmentos, confirmar) sigue igual.
+- Sigue abierto QA-001 (fechas 4 h antes), sin cambios en este PR.
