@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { post } from '../api';
-import { ErrorBox, Field, PageHead, PasswordInput, useAction } from '../ui';
+import { ErrorBox, Field, OkMsg, PageHead, PasswordInput, useAction } from '../ui';
 
 export function Account() {
   const [current, setCurrent] = useState('');
@@ -44,7 +44,9 @@ export function Account() {
           />
         </Field>
         <ErrorBox error={change.error} />
-        {change.isSuccess && <div className="okmsg">Contraseña actualizada.</div>}
+        <OkMsg show={change.isSuccess} when={change.submittedAt}>
+          Contraseña actualizada.
+        </OkMsg>
         <button className="btn pri" disabled={change.isPending}>
           Cambiar contraseña
         </button>

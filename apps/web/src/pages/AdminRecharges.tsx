@@ -11,7 +11,7 @@ import {
   type RechargeRow,
 } from '../api';
 import { fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
-import { ErrorBox, Field, PageHead, useAction } from '../ui';
+import { ErrorBox, Field, OkMsg, PageHead, useAction } from '../ui';
 
 export function AdminRecharges() {
   const companies = useQuery({
@@ -148,7 +148,9 @@ export function AdminRecharges() {
               </div>
             </div>
           )}
-          {confirm.isSuccess && <div className="okmsg">Recarga registrada.</div>}
+          <OkMsg show={confirm.isSuccess} when={confirm.submittedAt}>
+            Recarga registrada.
+          </OkMsg>
         </form>
         <section className="card">
           <h2>Últimas recargas</h2>

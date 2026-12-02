@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { post } from '../api';
-import { ErrorBox, Field, PasswordInput, useAction } from '../ui';
+import { ErrorBox, Field, OkMsg, PasswordInput, useAction } from '../ui';
 
 function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -95,11 +95,9 @@ export function Forgot() {
           />
         </Field>
         <ErrorBox error={forgot.error} />
-        {forgot.isSuccess && (
-          <div className="okmsg">
-            Si el correo está registrado, recibirá el enlace en unos minutos.
-          </div>
-        )}
+        <OkMsg show={forgot.isSuccess} when={forgot.submittedAt}>
+          Si el correo está registrado, recibirá el enlace en unos minutos.
+        </OkMsg>
         <button className="btn pri" disabled={forgot.isPending}>
           Enviar enlace
         </button>

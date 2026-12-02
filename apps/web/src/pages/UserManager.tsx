@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { get, patch, post, type UserRow } from '../api';
 import { fmtDateTime, ROLE_LABEL } from '../format';
-import { ErrorBox, Field, Pill, useAction } from '../ui';
+import { ErrorBox, Field, OkMsg, Pill, useAction } from '../ui';
 
 interface Props {
   /** Lista de usuarios. */
@@ -56,7 +56,9 @@ export function UserManager({
         </p>
       )}
       <ErrorBox error={users.error ?? toggle.error ?? link.error} />
-      {link.isSuccess && <div className="okmsg">Enlace enviado al correo del usuario.</div>}
+      <OkMsg show={link.isSuccess} when={link.submittedAt}>
+        Enlace enviado al correo del usuario.
+      </OkMsg>
       <div className="tw">
         <table>
           <thead>
@@ -163,7 +165,9 @@ export function UserManager({
               servidor de correo esté disponible.
             </div>
           ) : (
-            <div className="okmsg">Usuario creado e invitación enviada.</div>
+            <OkMsg show when={create.submittedAt}>
+              Usuario creado e invitación enviada.
+            </OkMsg>
           ))}
         <div>
           <button className="btn pri" disabled={create.isPending}>

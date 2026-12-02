@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { del, get, patch, type Balance, type Company } from '../api';
 import { decInput, decText, fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
 import { useMe } from '../auth';
-import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
+import { ErrorBox, Field, OkMsg, PageHead, Pill, useAction } from '../ui';
 import { UserManager } from './UserManager';
 
 type Detail = Company & { balance: Balance };
@@ -168,7 +168,9 @@ export function AdminCompanyDetail() {
           </div>
           <p className="note mono">Webhook de Dinama: {c.webhookPath}</p>
           <ErrorBox error={save.error} />
-          {save.isSuccess && <div className="okmsg">Cambios guardados.</div>}
+          <OkMsg show={save.isSuccess} when={save.submittedAt}>
+            Cambios guardados.
+          </OkMsg>
           <div>
             <button className="btn pri" disabled={save.isPending}>
               Guardar
