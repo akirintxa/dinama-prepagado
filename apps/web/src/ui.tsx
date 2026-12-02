@@ -24,6 +24,41 @@ export function ErrorBox({ error }: { error: unknown }) {
   ) : null;
 }
 
+/** Mensaje de éxito: se cierra con la ×, o solo a los 5 segundos. `when` cambia con cada éxito nuevo. */
+export function OkMsg({
+  show,
+  when,
+  children,
+}: {
+  show: boolean;
+  when?: unknown;
+  children: ReactNode;
+}) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!show) {
+      setVisible(false);
+      return;
+    }
+    setVisible(true);
+    const t = setTimeout(() => setVisible(false), 5000);
+    return () => clearTimeout(t);
+  }, [show, when]);
+  return visible ? (
+    <div className="okmsg err-row" role="status">
+      <span>{children}</span>
+      <button
+        type="button"
+        className="err-close"
+        aria-label="Cerrar mensaje"
+        onClick={() => setVisible(false)}
+      >
+        ×
+      </button>
+    </div>
+  ) : null;
+}
+
 export function Pill({
   tone,
   children,
