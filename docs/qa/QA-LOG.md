@@ -216,3 +216,12 @@ Probado en el navegador con cliente administrador, cliente usuario y administrad
 - OK: Usuarios con lista y Agregar usuario; la barra Cancelar/Crear usuario está apagada sin cambios y se activa al escribir; correo repetido y límite de 3 usuarios dan mensajes claros; Cancelar limpia el formulario. La ficha de empresa muestra la misma lista en su pestaña Usuarios.
 - OK: Empresas con lista y Nueva empresa; "Crear empresa" se activa al llenar los datos, lleva a la ficha nueva y un RIF repetido da "Ya existe una empresa con ese RIF".
 - Observaciones (S4): el cliente usuario que entra por dirección a /usuarios ve las pestañas "Usuarios 0 / Agregar usuario" junto al mensaje de falta de permiso (el menú sí oculta la opción); con 3 de 3 usuarios el mensaje dice "Solo el admin Dinama puede aumentarlo (hasta 3)", que confunde porque ya está en el tope; tras crear un usuario la pantalla se queda en "Agregar usuario" en vez de volver a la lista.
+
+## Ronda 2026-12-02 (PR 107: pulido de Usuarios)
+
+Probado en el navegador. **Sin bugs nuevos; las tres observaciones del PR 105 quedan resueltas.**
+
+- OK: el cliente usuario sin permiso ve solo el aviso, sin pestañas.
+- OK: con 3 de 3 usuarios el texto dice "Es el máximo que admite el portal".
+- OK: al crear un usuario se vuelve a la lista y sale "Usuario creado e invitación enviada" (se cierra solo a los pocos segundos).
+- Observaciones (S4): al intentar crear un 4.º usuario el error sigue diciendo "Solo el admin Dinama puede aumentarlo (hasta 3)", que contradice el texto nuevo; y el contador de la pestaña "Usuarios" cuenta también a los desactivados (4 en la lista con 3 activos), lo que puede confundir.
