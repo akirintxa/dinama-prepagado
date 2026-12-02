@@ -66,9 +66,22 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@dinama/sim':
+        specifier: workspace:*
+        version: link:../dinama-sim
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
+  apps/dinama-sim:
+    dependencies:
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
+    devDependencies:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

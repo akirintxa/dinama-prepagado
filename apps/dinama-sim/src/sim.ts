@@ -1,0 +1,82 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { SimBatchBody } from './contract.js';
+
+export interface SimBehavior {
+  /** normal: acepta; drop: corta la conexión sin responder; api_error: responde errorCode≠0; gateway_error: responde 503. */
+  mode: 'normal' | 'drop' | 'api_error' | 'gateway_error';
+  /** API key aceptada; vacío acepta cualquiera. */
+  apiKey: string;
+  /** Demora antes de mandar los avisos de entrega (ms); null = no los manda. */
+  dlrDelayMs: number | null;
+  /** Fracción de mensajes que terminan con DLR 100 (no entregado). */
+  errorRate: number;
+  /** URL del webhook de la empresa que recibe los DLR. */
+  callbackUrl: string;
+  /** Veces que se atendió una llamada con cada modo, para que las pruebas verifiquen los reintentos. */
+  hits: number;
+}
+
+export interface Sim {
+  app: FastifyInstance;
+  behavior: SimBehavior;
+  /** Lotes recibidos (solo los aceptados). */
+  received: Array<{ serviceSID?: string; messageIds: string[] }>;
+}
+
+export function defaultBehavior(env: NodeJS.ProcessEnv = process.env): SimBehavior {
+  return {
+    mode: 'normal',
+    apiKey: env.SIM_API_KEY ?? '',
+    dlrDelayMs: env.SIM_DLR_DELAY_MS === undefined ? 2000 : Number(env.SIM_DLR_DELAY_MS),
+    errorRate: Number(env.SIM_ERROR_RATE ?? 0.05),
+    callbackUrl: env.SIM_CALLBACK_URL ?? '',
+    hits: 0,
+  };
+}
+
+/** Simulador de la API de Dinama: acepta notifyBatch y manda los DLR (10 entregado, 100 no entregado) al webhook. */
+export function buildSim(initial: Partial<SimBehavior> = {}): Sim {
+  const behavior: SimBehavior = { ...defaultBehavior(), ...initial };
+  const received: Sim['received'] = [];
+  const app = Fastify({ logger: false, bodyLimit: 16 * 1024 * 1024 });
+
+  app.get('/health', async () => ({ status: 'ok' }));
+
+  app.post('/services/messages', async (req, reply) => {
+    behavior.hits += 1;
+    if (behavior.mode === 'drop') {
+      req.raw.socket.destroy();
+      return reply;
+    }
+    if (behavior.mode === 'gateway_error') return reply.status(503).send({ error: 'unavailable' });
+    if (behavior.apiKey && req.headers['x-api-key'] !== behavior.apiKey)
+      return reply.status(401).send({ errorCode: 100, errorMessage: 'API key inválida' });
+    const body = req.body as SimBatchBody;
+    if (behavior.mode === 'api_error' || !Array.isArray(body?.messages))
+      return reply.status(200).send({ errorCode: 101, errorMessage: 'Solicitud inválida' });
+    if (body.messages.length > 10_000)
+      return reply.status(200).send({ errorCode: 101, errorMessage: 'Demasiados mensajes' });
+
+    received.push({
+      serviceSID: body.serviceSID,
+      messageIds: body.messages.map((m) => m.messageId),
+    });
+    if (behavior.dlrDelayMs !== null && behavior.callbackUrl) {
+      const ids = body.messages.map((m) => m.messageId);
+      const serviceSID = body.serviceSID;
+      setTimeout(() => {
+        for (const messageId of ids) {
+          const statusCode = Math.random() < behavior.errorRate ? 100 : 10;
+          void fetch(behavior.callbackUrl, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ messageId, statusCode, serviceSID }),
+          }).catch(() => undefined);
+        }
+      }, behavior.dlrDelayMs!);
+    }
+    return { errorCode: 0, errorMessage: 'OK' };
+  });
+
+  return { app, behavior, received };
+}

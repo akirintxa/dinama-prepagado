@@ -54,12 +54,14 @@ export async function companyBalance(
     .select({ total: sql<string>`COALESCE(SUM(${ledgerEntries.amountBs}), 0)` })
     .from(ledgerEntries)
     .where(and(eq(ledgerEntries.companyId, companyId), eq(ledgerEntries.type, 'recharge')));
+  const reserved = dec(await reservedBs(ctx.db, companyId));
   const availableBs = sum(rows.map((r) => r.balanceBs));
   const rechargedBs = dec(recharged?.total ?? '0');
   return {
     rechargedBs: fmt4(rechargedBs),
-    consumedBs: fmt4(rechargedBs.minus(availableBs)),
-    reservedBs: await reservedBs(ctx.db, companyId),
+    // Lo reservado ya está debitado pero todavía no se consumió: se muestra aparte (RF-12).
+    consumedBs: fmt4(rechargedBs.minus(availableBs).minus(reserved)),
+    reservedBs: fmt4(reserved),
     availableBs: fmt4(availableBs),
     availableSms: availableSms(
       rows.map((r) => ({ id: String(r.id), balanceBs: r.balanceBs, unitPriceBs: r.unitPriceBs })),

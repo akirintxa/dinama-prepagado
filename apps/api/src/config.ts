@@ -17,6 +17,13 @@ const schema = z.object({
   SESSION_IDLE_MINUTES: z.coerce.number().default(30),
   /** Carpeta donde se guardan los Excel cargados (volumen en Docker). */
   UPLOAD_DIR: z.string().default('./data/uploads'),
+  /** API de Dinama; en desarrollo apunta al simulador (apps/dinama-sim). */
+  DINAMA_API_URL: z.string().default('http://127.0.0.1:4010'),
+  DINAMA_TIMEOUT_MS: z.coerce.number().default(30000),
+  /** Esperas entre los 3 intentos cuando Dinama no responde (RF-30), en milisegundos. */
+  DISPATCH_RETRY_DELAYS_MS: z.string().default('5000,30000'),
+  /** Cada cuántos segundos el planificador busca envíos que ya les toca (RF-28). */
+  SCHEDULER_INTERVAL_SECONDS: z.coerce.number().default(30),
   MAX_UPLOAD_MB: z.coerce.number().default(50),
 });
 

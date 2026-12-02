@@ -312,6 +312,39 @@ export const uploadRows = mysqlTable(
   (t) => [index('upload_rows_shipment_idx').on(t.shipmentId, t.state, t.rowNumber)],
 );
 
+/** Un mensaje despachado a Dinama; `messageId` es único y viaja a la API (RF-28, 32). */
+export const messages = mysqlTable(
+  'messages',
+  {
+    id: id(),
+    shipmentId: fk('shipment_id')
+      .notNull()
+      .references(() => shipments.id),
+    companyId: fk('company_id')
+      .notNull()
+      .references(() => companies.id),
+    rowNumber: int('row_number').notNull(),
+    messageId: varchar('message_id', { length: 64 }).notNull(),
+    phone: varchar('phone', { length: 16 }).notNull(),
+    operator: mysqlEnum('operator', ['digitel', 'movistar', 'movilnet']).notNull(),
+    text: varchar('text', { length: 2000 }).notNull(),
+    segments: int('segments').notNull(),
+    /** Encolado → Enviado (ack de Dinama) → Confirmado (DLR 10) o Error. */
+    status: mysqlEnum('status', ['queued', 'sent', 'confirmed', 'error'])
+      .notNull()
+      .default('queued'),
+    /** Código del DLR o motivo del error de despacho. */
+    detail: varchar('detail', { length: 200 }),
+    blockNo: int('block_no'),
+    sentAt: timestamp('sent_at'),
+    updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
+  },
+  (t) => [
+    uniqueIndex('messages_message_id_uq').on(t.messageId),
+    index('messages_shipment_idx').on(t.shipmentId, t.status),
+  ],
+);
+
 /** Archivos rechazados por contenido prohibido, con su estado de revisión (RF-44, 46). */
 export const rejectedUploads = mysqlTable(
   'rejected_uploads',

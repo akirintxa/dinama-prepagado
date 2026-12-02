@@ -105,6 +105,8 @@ export interface RefundableAllocation {
 }
 
 export interface RefundEntry {
+  /** Posición de la asignación de origen en la lista recibida. */
+  index: number;
   lotId: string | null;
   segments: number;
   amountBs: Dec;
@@ -148,6 +150,7 @@ export function planRefund(
     const seg = shares[i]!;
     if (seg > 0)
       entries.push({
+        index: i,
         lotId: a.lotId,
         segments: seg,
         amountBs: round4(round8(a.unitPriceBs).times(seg)),
