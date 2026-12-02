@@ -204,3 +204,5 @@ Probado con la API y el navegador. **Cerrados QA-003 y QA-004. Bugs nuevos: QA-0
 - QA-005: con 5 u 8 peticiones al mismo tiempo con la misma referencia se crearon 2 y hasta 8 recargas (saldo acreditado varias veces). Un doble clic o un reintento puede duplicar dinero. Sugerencia: índice único en `lots.payment_ref` (por empresa o global, según la decisión) y manejar el error de duplicado.
 - QA-006: el guardado funciona (Dinama recibe la clave nueva), pero el formulario no se limpia.
 - Observaciones (S4): la vista previa de una recarga con referencia repetida responde 200 y el error llega solo al confirmar; la referencia ahora es obligatoria (decisión nueva: confirmar con el usuario); las fechas de getOptOut usan hora de Venezuela por suposición y falta la prueba con Dinama real.
+
+- Decisión confirmada (2026-12-02): la referencia de la recarga es obligatoria. Se deja de tratar como observación.
