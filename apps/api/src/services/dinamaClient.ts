@@ -39,7 +39,7 @@ export function splitBlocks(
 export type SendResult =
   | { kind: 'ok' }
   /** Dinama respondió con error (JSON o credenciales): no se reintenta (RF-30a). */
-  | { kind: 'api_error'; detail: string }
+  | { kind: 'api_error'; detail: string; diagnostic?: string }
   /** Sin respuesta (red, tiempo agotado o 5xx de pasarela): se reintenta (RF-30). */
   | { kind: 'no_response'; detail: string };
 
@@ -66,12 +66,9 @@ export async function sendBatch(
       body = null;
     }
     if (!res.ok) {
-      // Se anexa un extracto de la respuesta para poder diagnosticar (credenciales, IP no permitida, etc.).
+      // El extracto de la respuesta es solo para soporte (correo y log): al cliente no se le muestra.
       const excerpt = text.replace(/\s+/g, ' ').trim().slice(0, 200);
-      return {
-        kind: 'api_error',
-        detail: `Dinama respondió ${res.status}${excerpt ? `: ${excerpt}` : ''}`,
-      };
+      return { kind: 'api_error', detail: `Dinama respondió ${res.status}`, diagnostic: excerpt };
     }
     const ack = parseAck(body);
     return ack.ok

@@ -38,7 +38,8 @@ describe('error HTTP de Dinama', () => {
       );
       expect(r).toEqual({
         kind: 'api_error',
-        detail: 'Dinama respondió 403: {"message":"Forbidden"}',
+        detail: 'Dinama respondió 403',
+        diagnostic: '{"message":"Forbidden"}',
       });
     } finally {
       server.close();
@@ -217,6 +218,33 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
     expect((await shipmentOf(id)).status).toBe('failed');
     expect((await balance()).availableBs).toBe(before.availableBs);
     expect(h.mails.some((m) => /Error de despacho/.test(m.subject))).toBe(true);
+  });
+
+  it('un error HTTP con cuerpo largo no deja el envío colgado y el cliente no ve la respuesta (QA-002)', async () => {
+    const before = await balance();
+    const id = await confirmed(2);
+    const body = `<p>${'Error interno del servidor IP 203.0.113.9 '.repeat(40)}</p>`;
+    const fake = createServer((_req, res) => {
+      res.statusCode = 500;
+      res.end(body);
+    });
+    await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
+    const original = h.ctx.config.DINAMA_API_URL;
+    h.ctx.config.DINAMA_API_URL = `http://127.0.0.1:${(fake.address() as { port: number }).port}`;
+    try {
+      await runSchedulerTick(h.ctx);
+    } finally {
+      h.ctx.config.DINAMA_API_URL = original;
+      fake.close();
+    }
+    const s = await shipmentOf(id);
+    expect(s.status).toBe('failed');
+    expect(s.errorMessage).toContain('Dinama respondió 500');
+    expect(s.errorMessage).not.toContain('203.0.113.9');
+    expect(await byStatus(id)).toEqual({ error: 2 });
+    expect((await balance()).availableBs).toBe(before.availableBs);
+    const mail = h.mails.find((m) => /Error de despacho/.test(m.subject));
+    expect(mail?.text).toContain('203.0.113.9');
   });
 
   it('una empresa sin API key no despacha y recupera su saldo', async () => {
