@@ -22,9 +22,9 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 
 ## Bugs
 
-| ID                       | Título | Severidad | Estado | Entrega (PR) | Reporte | Verificado en |
-| ------------------------ | ------ | --------- | ------ | ------------ | ------- | ------------- |
-| _(sin bugs registrados)_ |        |           |        |              |         |               |
+| ID     | Título                                                                                 | Severidad | Estado  | Entrega (PR)                                           | Reporte    | Verificado en |
+| ------ | -------------------------------------------------------------------------------------- | --------- | ------- | ------------------------------------------------------ | ---------- | ------------- |
+| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real | S3 Media  | Abierto | Desde la rebanada A (visible en B4, columna "Cargado") | 2026-12-02 |               |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -78,5 +78,34 @@ Probado solo por API (aún no hay pantalla de envíos) con Excel generados con l
 
 1. Las filas inválidas devuelven `reason` como código (p. ej. `bad_length`); la pantalla debe traducirlo a un mensaje claro en español.
 2. Un envío cancelado queda en estado `suspended`. Confirmar si ese es el nombre deseado para el usuario (¿"Cancelado"?).
-3. En el saldo, `consumedBs` incluye lo reservado (tras confirmar, consumido = reservado). La pantalla no debe sumarlos.
+3. ~~`consumedBs` incluye lo reservado~~ Resuelto por B3: ahora reservado y consumido van separados (se vio en la ronda de B3/B4).
 4. Un envío inmediato queda `scheduled` con la hora actual y todavía se puede cancelar; volver a probar cuando exista el envío real.
+
+### Detalle QA-001: fechas de creación 4 horas antes de la hora real
+
+- **Dónde**: columna "Cargado" de Mis envíos, y cualquier dato que use `created_at`/`updated_at` (recargas, lotes, usuarios, bitácora). Existe desde la rebanada A; se notó al comparar con la columna "Sale" en B4.
+- **Pasos**: con el compose de desarrollo (MySQL con `TZ=America/Caracas`), subir un envío a las 11:34 a. m. hora de Venezuela y abrir Mis envíos con el navegador en hora de Venezuela.
+- **Esperado**: "Cargado 2/12/26, 11:34 a. m.".
+- **Obtenido**: "Cargado 2/12/26, 7:34 a. m.", mientras "Sale" del mismo envío sí sale bien (2:34 p. m. para una agenda a +3 h).
+- **Causa probable**: las columnas con `defaultNow()` las llena MySQL con su hora local (Caracas), pero Drizzle/mysql2 leen ese texto como UTC; los valores que escribe la aplicación (`scheduled_at`, etc.) van en UTC y quedan bien. Los dos criterios se mezclan.
+- **Sugerencia**: una sola convención: MySQL en UTC (`TZ=UTC` o `--default-time-zone=+00:00`) y mostrar en hora de Venezuela solo en la pantalla; o escribir siempre las fechas desde la aplicación.
+- **Impacto**: horas engañosas para el usuario; cualquier lógica que compare `created_at` con la hora actual puede fallar en los bordes del día.
+
+## Ronda 2026-12-02 (PRs 89, 91 y 92: avisos, despacho a Dinama y pantallas de envíos)
+
+Probado de punta a punta en el navegador (cliente usuario) con el simulador de Dinama. Un bug nuevo (QA-001) y varias observaciones.
+
+- OK: Nuevo envío rechaza un archivo que no es Excel con mensaje claro; la validación muestra válidos, inválidos, duplicados, lista negra, costo, saldo después y vista previa; exige aceptar segmentos cuando hay mensajes largos (el botón se habilita solo tras aceptar).
+- OK: archivo con frase prohibida se muestra rechazado, con la fila y la frase, "No se cobró nada" y aviso a soporte.
+- OK: enviar ahora despacha y Mis envíos pasa a Despachado con entregados, enviados y con error; con simulador con 40 % de error el conteo cuadra (12 entregados, 8 con error).
+- OK: agendar y cancelar desde Mis envíos con confirmación; devuelve el saldo y queda Suspendido.
+- OK (PR 89): el aviso de éxito se cierra con × y solo a los 5 segundos.
+- OK: Dinama caído: 3 intentos, luego estado "Con error", devolución del costo, mensaje claro y correo a soporte.
+- OK: webhook responde 404 con token desconocido y 400 sin cuerpo válido.
+
+### Observaciones y preguntas de negocio
+
+1. Los mensajes que Dinama acepta pero luego reporta con error de entrega se siguen cobrando (20 enviados, 8 con error: todos consumidos). Solo se devuelve el costo cuando falla el despacho. ¿Es lo correcto o deben devolverse?
+2. Un envío cancelado se muestra como "Suspendido". ¿Prefieres "Cancelado"?
+3. Tras "Enviar ahora" la pantalla dice "Quedó agendado" y el envío sale hasta 30 s después (intervalo del planificador). Sugerencia de texto: "Se enviará en unos segundos".
+4. Concordancia: "Incluir también los 1 duplicados (1 segmentos más...)".
