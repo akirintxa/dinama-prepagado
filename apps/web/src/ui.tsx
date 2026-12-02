@@ -1,5 +1,14 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from './api';
 
 export const errorText = (err: unknown) =>
@@ -72,17 +81,22 @@ export function Pill({
 export function PageHead({
   title,
   subtitle,
+  avatar,
   children,
 }: {
   title: string;
   subtitle?: string;
+  avatar?: string;
   children?: ReactNode;
 }) {
   return (
     <div className="head">
-      <div>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
+      <div className="head-id">
+        {avatar && <span className="av">{avatar}</span>}
+        <div>
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
       </div>
       {children && <div className="row">{children}</div>}
     </div>
@@ -133,3 +147,151 @@ export function useAction<TVars, TOut = unknown>(
   });
   return { ...m, done, setDone };
 }
+
+/** Contenedor fijo al pie del área de trabajo donde `ActionBar` dibuja sus botones (lo provee el Shell). */
+export const ActionSlot = createContext<HTMLElement | null>(null);
+
+/**
+ * Barra de acciones: Cancelar y la acción principal siempre en el mismo lugar (abajo a la derecha).
+ * Sin `okDisabled`/`cancelDisabled`, ambos botones solo se activan si hay cambios sin guardar.
+ * El botón principal envía el formulario `form`, o llama a `onOk` si se indica.
+ */
+export function ActionBar({
+  form,
+  okLabel = 'Guardar',
+  cancelLabel = 'Cancelar',
+  dirty = false,
+  pending = false,
+  okDisabled,
+  cancelDisabled,
+  onOk,
+  onCancel,
+  message,
+}: {
+  form?: string;
+  okLabel?: string;
+  cancelLabel?: string;
+  dirty?: boolean;
+  pending?: boolean;
+  okDisabled?: boolean;
+  cancelDisabled?: boolean;
+  onOk?: () => void;
+  onCancel?: () => void;
+  message?: ReactNode;
+}) {
+  const slot = useContext(ActionSlot);
+  if (!slot) return null;
+  return createPortal(
+    <div className="actionbar">
+      <div className="in">
+        <div className={`msg${dirty ? ' dirty' : ''}`} role="status">
+          {dirty ? (
+            <>
+              <span className="dot" />
+              Tienes cambios sin guardar
+            </>
+          ) : (
+            message
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn"
+          onClick={onCancel}
+          disabled={cancelDisabled ?? (!dirty || pending)}
+        >
+          {cancelLabel}
+        </button>
+        <button
+          type={onOk ? 'button' : 'submit'}
+          form={onOk ? undefined : form}
+          className="btn pri"
+          onClick={onOk}
+          disabled={okDisabled ?? (!dirty || pending)}
+        >
+          {okLabel}
+        </button>
+      </div>
+    </div>,
+    slot,
+  );
+}
+
+/** Pestaña activa guardada en `?tab=` para que se pueda recargar o compartir el enlace. */
+export function useTab<K extends string>(keys: readonly K[]): [K, (k: K) => void] {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get('tab');
+  const value = (keys.find((k) => k === raw) ?? keys[0]) as K;
+  const set = (k: K) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (k === keys[0]) next.delete('tab');
+        else next.set('tab', k);
+        return next;
+      },
+      { replace: true },
+    );
+  return [value, set];
+}
+
+export function Tabs<K extends string>({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: { key: K; label: string; count?: string | number }[];
+  value: K;
+  onChange: (k: K) => void;
+}) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map((t) => (
+        <button
+          key={t.key}
+          type="button"
+          role="tab"
+          aria-selected={t.key === value}
+          onClick={() => onChange(t.key)}
+        >
+          {t.label}
+          {t.count !== undefined && <span className="cnt">{t.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Interruptor accesible (role="switch"). */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className="sw"
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    />
+  );
+}
+
+/** Iniciales para el avatar de una empresa o persona. */
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');

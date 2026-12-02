@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import type { Me } from './api';
 import { useLogout, useMe } from './auth';
 import { ROLE_LABEL } from './format';
+import { ActionSlot } from './ui';
 import { AdminCatalog } from './pages/AdminCatalog';
 import { AdminCompanies } from './pages/AdminCompanies';
 import { AdminCompanyDetail } from './pages/AdminCompanyDetail';
@@ -16,6 +18,7 @@ import { Forgot, Login, Reset } from './pages/AuthPages';
 function Shell({ me }: { me: Me }) {
   const logout = useLogout();
   const admin = me.role === 'dinama_admin';
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div className="app">
       <aside className="side">
@@ -59,9 +62,14 @@ function Shell({ me }: { me: Me }) {
           </button>
         </div>
       </aside>
-      <main className="main">
-        <Outlet />
-      </main>
+      <ActionSlot.Provider value={slot}>
+        <main className="main">
+          <div className="content">
+            <Outlet />
+          </div>
+          <div className="actionbar-slot" ref={setSlot} />
+        </main>
+      </ActionSlot.Provider>
     </div>
   );
 }

@@ -11,7 +11,7 @@ import {
   type RechargeRow,
 } from '../api';
 import { fmtBs, fmtDate, fmtInt, fmtUnit } from '../format';
-import { ErrorBox, Field, OkMsg, PageHead, useAction } from '../ui';
+import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Tabs, useAction, useTab } from '../ui';
 
 export function AdminRecharges() {
   const companies = useQuery({
@@ -54,66 +54,79 @@ export function AdminRecharges() {
     preview.reset();
   };
   const companyName = (id?: number) => companies.data?.find((c) => c.id === id)?.name ?? `#${id}`;
+  const [tab, setTab] = useTab(['nueva', 'historial'] as const);
+  const empty = { companyId: '', productId: '', paymentDate: '', reference: '' };
+  const touched = Object.values(form).some(Boolean);
+  const clear = () => {
+    setForm(empty);
+    preview.reset();
+    confirm.reset();
+  };
   return (
     <>
       <PageHead
         title="Recargas"
         subtitle="Registre un pago: el saldo en Bs se calcula con la tasa BCV del día del pago."
       />
-      <div className="grid g2">
-        <form
-          className="card stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            preview.mutate(undefined);
-          }}
-        >
-          <h2>Nueva recarga</h2>
-          <div className="form">
-            <Field label="Empresa">
-              <select value={form.companyId} onChange={set('companyId')} required>
-                <option value="">Seleccione…</option>
-                {companies.data?.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Bolsa">
-              <select value={form.productId} onChange={set('productId')} required>
-                <option value="">Seleccione…</option>
-                {products.data?.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name} · USD {x.priceUsd}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Fecha del pago (vacío = hoy)">
-              <input type="date" value={form.paymentDate} onChange={set('paymentDate')} />
-            </Field>
-            <Field label="Referencia del pago">
-              <input value={form.reference} onChange={set('reference')} required />
-            </Field>
-          </div>
-          <ErrorBox error={preview.error ?? confirm.error} />
-          {missingBcv && (
-            <p className="note">
-              Cargue la tasa en{' '}
-              <Link className="lnk" to="/admin/catalogo">
-                Tasa BCV, tarifas y productos
-              </Link>{' '}
-              y vuelva a calcular.
-            </p>
-          )}
-          <div>
-            <button className="btn" disabled={preview.isPending}>
-              Calcular
-            </button>
-          </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'nueva', label: 'Nueva recarga' },
+          { key: 'historial', label: 'Historial', count: history.data?.length },
+        ]}
+      />
+      {tab === 'nueva' && (
+        <>
+          <form
+            id="recharge-form"
+            className="card stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              preview.mutate(undefined);
+            }}
+          >
+            <div className="form">
+              <Field label="Empresa">
+                <select value={form.companyId} onChange={set('companyId')} required>
+                  <option value="">Seleccione…</option>
+                  {companies.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Bolsa">
+                <select value={form.productId} onChange={set('productId')} required>
+                  <option value="">Seleccione…</option>
+                  {products.data?.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name} · USD {x.priceUsd}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Fecha del pago (vacío = hoy)">
+                <input type="date" value={form.paymentDate} onChange={set('paymentDate')} />
+              </Field>
+              <Field label="Referencia del pago">
+                <input value={form.reference} onChange={set('reference')} required />
+              </Field>
+            </div>
+            <ErrorBox error={preview.error ?? confirm.error} />
+            {missingBcv && (
+              <p className="note">
+                Cargue la tasa en{' '}
+                <Link className="lnk" to="/admin/catalogo">
+                  Tasa BCV, tarifas y productos
+                </Link>{' '}
+                y vuelva a calcular.
+              </p>
+            )}
+          </form>
           {p && (
-            <div className="okmsg stack">
+            <div className="okmsg stack" style={{ marginTop: 14 }}>
               <b>
                 {p.company.name} · {p.product.name}
               </b>
@@ -136,24 +149,25 @@ export function AdminRecharges() {
                 Precio por SMS: <b className="num">{fmtUnit(p.unitPriceBs)}</b> ·{' '}
                 {fmtInt(p.product.volume)} SMS
               </span>
-              <div>
-                <button
-                  type="button"
-                  className="btn pri"
-                  onClick={() => confirm.mutate(undefined)}
-                  disabled={confirm.isPending}
-                >
-                  Confirmar recarga
-                </button>
-              </div>
             </div>
           )}
           <OkMsg show={confirm.isSuccess} when={confirm.submittedAt}>
             Recarga registrada.
           </OkMsg>
-        </form>
+          <ActionBar
+            form="recharge-form"
+            okLabel={p ? 'Confirmar recarga' : 'Calcular'}
+            cancelLabel="Limpiar"
+            onOk={p ? () => confirm.mutate(undefined) : undefined}
+            okDisabled={p ? confirm.isPending : preview.isPending}
+            cancelDisabled={!touched}
+            onCancel={clear}
+            message={p ? 'Revisa el cálculo y confirma la recarga.' : undefined}
+          />
+        </>
+      )}
+      {tab === 'historial' && (
         <section className="card">
-          <h2>Últimas recargas</h2>
           <div className="tw">
             <table>
               <thead>
@@ -186,7 +200,7 @@ export function AdminRecharges() {
             </table>
           </div>
         </section>
-      </div>
+      )}
     </>
   );
 }
