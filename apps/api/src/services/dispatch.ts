@@ -75,7 +75,12 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
   const states = shipment.includeDuplicates
     ? (['valid', 'duplicate'] as const)
     : (['valid'] as const);
-  const failures: Array<{ blockNo: number; messages: number; detail: string }> = [];
+  const failures: Array<{
+    blockNo: number;
+    messages: number;
+    detail: string;
+    diagnostic?: string;
+  }> = [];
   let blockNo = 0;
   let sentMessages = 0;
   let lastId = 0;
@@ -146,11 +151,25 @@ export async function dispatchShipment(ctx: AppContext, shipmentId: number): Pro
         sentMessages += block.length;
       } else {
         const segments = block.reduce((acc, m) => acc + byMessageId.get(m.messageId)!.segments!, 0);
-        await markBlock(ctx, shipmentId, blockIds, { status: 'error', detail: result.detail });
+        // messages.detail es varchar(200): se recorta para que el update nunca falle y deje el envío colgado.
+        await markBlock(ctx, shipmentId, blockIds, {
+          status: 'error',
+          detail: result.detail.slice(0, 200),
+        });
         await ctx.db.transaction((tx) =>
           refundSegmentsTx(tx, shipment, segments, 'Reverso por error de despacho', null),
         );
-        failures.push({ blockNo: no, messages: block.length, detail: result.detail });
+        if (result.diagnostic)
+          ctx.logError?.(
+            new Error(`${result.detail}: ${result.diagnostic}`),
+            `Dinama rechazó el bloque ${no} del envío ${shipment.externalRef}`,
+          );
+        failures.push({
+          blockNo: no,
+          messages: block.length,
+          detail: result.detail,
+          diagnostic: result.diagnostic,
+        });
       }
     }
   }
@@ -162,7 +181,7 @@ async function sendWithRetries(
   ctx: AppContext,
   creds: { apiKey: string; serviceSid: string; keyProblem: string },
   block: OutgoingMessage[],
-): Promise<{ ok: true } | { ok: false; detail: string }> {
+): Promise<{ ok: true } | { ok: false; detail: string; diagnostic?: string }> {
   if (creds.apiKey === '') return { ok: false, detail: creds.keyProblem };
   const delays = retryDelays(ctx);
   let detail = '';
@@ -179,7 +198,7 @@ async function sendWithRetries(
     if (res.kind === 'ok') return { ok: true };
     detail = res.detail;
     // Un error de la API (JSON o credenciales) no se reintenta; solo la falta de respuesta (RF-30, 30a).
-    if (res.kind === 'api_error') return { ok: false, detail };
+    if (res.kind === 'api_error') return { ok: false, detail, diagnostic: res.diagnostic };
     if (attempt < MAX_ATTEMPTS) await sleep(delays[attempt - 1] ?? delays.at(-1) ?? 0);
   }
   return { ok: false, detail: `Sin respuesta de Dinama tras ${MAX_ATTEMPTS} intentos (${detail})` };
@@ -209,7 +228,7 @@ async function finishShipment(
   shipment: ShipmentRow,
   r: {
     sentMessages: number;
-    failures: Array<{ blockNo: number; messages: number; detail: string }>;
+    failures: Array<{ blockNo: number; messages: number; detail: string; diagnostic?: string }>;
   },
 ) {
   const failedMessages = r.failures.reduce((acc, f) => acc + f.messages, 0);
@@ -238,7 +257,10 @@ async function finishShipment(
       text:
         `Envío ${shipment.externalRef} (empresa ${shipment.companyId}): ${failedMessages} mensajes no salieron y se devolvió su costo.\n` +
         r.failures
-          .map((f) => `  Bloque ${f.blockNo}: ${f.messages} mensajes. ${f.detail}`)
+          .map(
+            (f) =>
+              `  Bloque ${f.blockNo}: ${f.messages} mensajes. ${f.detail}${f.diagnostic ? ` — respuesta: ${f.diagnostic}` : ''}`,
+          )
           .join('\n') +
         '\n',
     });
