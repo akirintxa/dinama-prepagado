@@ -11,7 +11,7 @@ import {
   type ShipmentSummary,
 } from '../api';
 import { useMe } from '../auth';
-import { fmtBs, fmtInt, INVALID_REASON_LABEL, OPERATOR_LABEL } from '../format';
+import { fmtBs, fmtDateTime, fmtInt, INVALID_REASON_LABEL, OPERATOR_LABEL } from '../format';
 import { ErrorBox, Field, OkMsg, PageHead, Pill, useAction } from '../ui';
 
 export function NewShipment() {
@@ -125,7 +125,7 @@ export function NewShipment() {
             <div className="card stack">
               <b>Envío confirmado</b>
               <span>
-                Quedó {s.status === 'scheduled' ? 'agendado' : 'en marcha'}. Puede seguirlo en{' '}
+                {confirmedText(s)} Puede seguirlo en{' '}
                 <Link className="lnk" to="/envios">
                   Mis envíos
                 </Link>
@@ -268,8 +268,9 @@ function Review({
               checked={includeDup}
               onChange={(e) => setIncludeDup(e.target.checked)}
             />{' '}
-            Incluir también los {fmtInt(sum.duplicates)} duplicados ({fmtInt(sum.duplicateSegments)}{' '}
-            segmentos más; se cobran)
+            Incluir también {sum.duplicates === 1 ? 'el' : 'los'} {fmtInt(sum.duplicates)}{' '}
+            {sum.duplicates === 1 ? 'duplicado' : 'duplicados'} ({fmtInt(sum.duplicateSegments)}{' '}
+            {sum.duplicateSegments === 1 ? 'segmento más' : 'segmentos más'}; se cobran)
           </label>
         )}
         {needsAccept && (
@@ -368,4 +369,12 @@ function Review({
       </section>
     </div>
   );
+}
+
+/** Texto de confirmación: un envío inmediato sale en segundos; uno agendado dice cuándo sale. */
+function confirmedText(s: { status: string; scheduledAt: string | null }): string {
+  if (s.status !== 'scheduled') return 'Quedó en marcha.';
+  const at = s.scheduledAt ? new Date(s.scheduledAt).getTime() : 0;
+  if (at <= Date.now() + 60_000) return 'Saldrá en unos segundos.';
+  return `Quedó agendado para el ${fmtDateTime(s.scheduledAt)} (hora de Venezuela).`;
 }

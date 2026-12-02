@@ -11,12 +11,13 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-dinama_dev}
       MYSQL_USER: ${MYSQL_USER:-dinama}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dinama_dev_pw}
-      TZ: America/Caracas
+      TZ: UTC
     command:
       - '--character-set-server=utf8mb4'
       - '--collation-server=utf8mb4_0900_ai_ci'
       # Necesario para crear los triggers del ledger con el usuario de la aplicación.
       - '--log-bin-trust-function-creators=1'
+      - '--default-time-zone=+00:00'
     ports:
       - '127.0.0.1:${MYSQL_PORT:-3306}:3306'
     volumes:
@@ -74,7 +75,7 @@ services:
       UPLOAD_DIR: /data/uploads
       DINAMA_API_URL: ${DINAMA_API_URL:-http://dinama-sim:4010}
       SEED_DEMO: ${SEED_DEMO:-1}
-      TZ: America/Caracas
+      TZ: UTC
     volumes:
       - uploads_data:/data/uploads
     depends_on:
