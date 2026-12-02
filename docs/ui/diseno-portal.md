@@ -11,3 +11,6 @@ Reglas de interfaz aprobadas el 2026-12-02. La maqueta de referencia es `Portal 
   Borrar la empresa vive solo en la pestaña Avanzado.
 - Fondo `#F6F8F6`, menú lateral blanco, tarjetas con sombra suave, saldo destacado en verde.
 - Tipografía: IBM Plex Sans para texto e IBM Plex Mono para cifras.
+- Todas las pantallas con varias secciones usan pestañas: Inicio (Resumen, Historial de recargas), Mis envíos
+  (Todos, Agendados, Con errores), Usuarios (lista y Agregar usuario) y Empresas (lista y Nueva empresa).
+  Los formularios de alta usan la misma barra de acciones fija.

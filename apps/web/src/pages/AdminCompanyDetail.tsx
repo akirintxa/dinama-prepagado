@@ -247,7 +247,7 @@ export function AdminCompanyDetail() {
         />
       )}
       {tab === 'usuarios' && (
-        <section className="card">
+        <>
           <UserManager
             listUrl={`/api/admin/users?companyId=${c.id}`}
             createUrl="/api/admin/users"
@@ -257,7 +257,7 @@ export function AdminCompanyDetail() {
             onChanged={() => void qc.invalidateQueries({ queryKey: ['company', id] })}
             seats={{ max: c.maxUsers, active: c.activeUsers ?? 0 }}
           />
-        </section>
+        </>
       )}
       {tab === 'avanzado' && (
         <div className="rows">
