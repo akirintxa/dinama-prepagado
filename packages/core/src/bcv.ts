@@ -43,12 +43,22 @@ export function bcvReferenceDate(q: BcvQuery): DateKey {
 }
 
 export type BcvPick =
-  { ok: true; date: DateKey; rate: Dec } | { ok: false; date: DateKey; reason: 'missing_rate' };
+  | { ok: true; date: DateKey; rate: Dec; fallbackFrom?: DateKey }
+  | { ok: false; date: DateKey; reason: 'missing_rate' };
 
-/** Elige la tasa de la fecha de referencia. Nunca inventa una: si falta, avisa para cargarla a mano. */
+/**
+ * Elige la tasa de la fecha de referencia. Si esa fecha no tiene tasa propia (feriado, falla de la
+ * fuente), usa la última disponible anterior y lo indica en `fallbackFrom`. Nunca inventa una:
+ * si no hay ninguna anterior, avisa para cargarla a mano.
+ */
 export function pickBcvRate(rates: ReadonlyMap<DateKey, MoneyInput>, q: BcvQuery): BcvPick {
   const date = bcvReferenceDate(q);
-  const rate = rates.get(date);
-  if (rate === undefined || dec(rate).lte(0)) return { ok: false, date, reason: 'missing_rate' };
-  return { ok: true, date, rate: dec(rate) };
+  const exact = rates.get(date);
+  if (exact !== undefined && dec(exact).gt(0)) return { ok: true, date, rate: dec(exact) };
+  let best: DateKey | undefined;
+  for (const [d, r] of rates) {
+    if (d < date && dec(r).gt(0) && (best === undefined || d > best)) best = d;
+  }
+  if (best === undefined) return { ok: false, date, reason: 'missing_rate' };
+  return { ok: true, date: best, rate: dec(rates.get(best)!), fallbackFrom: date };
 }

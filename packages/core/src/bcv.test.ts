@@ -29,12 +29,20 @@ describe('tasa BCV por fecha (T78)', () => {
       '2026-12-04',
     );
   });
-  it('si falta la tasa no inventa una', () => {
-    expect(pickBcvRate(rates, { today: '2026-12-08' })).toEqual({
+  it('si falta la tasa de la fecha usa la última disponible anterior y lo indica', () => {
+    const r = pickBcvRate(rates, { today: '2026-12-08' });
+    expect(r).toMatchObject({ ok: true, date: '2026-12-07', fallbackFrom: '2026-12-08' });
+    expect(r.ok && r.rate.toString()).toBe('52.3');
+  });
+  it('si no existe ninguna tasa anterior no inventa una', () => {
+    expect(pickBcvRate(rates, { today: '2026-12-02' })).toEqual({
       ok: false,
-      date: '2026-12-08',
+      date: '2026-12-02',
       reason: 'missing_rate',
     });
+  });
+  it('una tasa de la fecha exacta no marca respaldo', () => {
+    expect(pickBcvRate(rates, { today: '2026-12-07' })).not.toHaveProperty('fallbackFrom');
   });
   it('rechaza un pago con fecha futura', () => {
     expect(() => bcvReferenceDate({ today: '2026-12-01', paymentDate: '2026-12-02' })).toThrow();
