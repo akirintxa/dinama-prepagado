@@ -12,7 +12,7 @@ import {
 } from '../api';
 import { useMe } from '../auth';
 import { fmtBs, fmtDateTime, fmtInt, INVALID_REASON_LABEL, OPERATOR_LABEL } from '../format';
-import { ErrorBox, Field, OkMsg, PageHead, Pill, useAction } from '../ui';
+import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Pill, useAction } from '../ui';
 
 export function NewShipment() {
   const { data: me } = useMe();
@@ -37,6 +37,7 @@ export function NewShipment() {
   });
   const s = shipment.data;
 
+  const confirmedStatuses = ['scheduled', 'processing', 'sent'];
   const reset = () => {
     setShipmentId(null);
     setFile(null);
@@ -53,8 +54,25 @@ export function NewShipment() {
         {inactive && <Pill tone="bad">Empresa inactiva: no puede enviar</Pill>}
       </PageHead>
 
+      <div className="steps" aria-label="Pasos del envío">
+        {['Cargar archivo', 'Revisar y confirmar', 'Listo'].map((label, i) => {
+          const current =
+            shipmentId === null ? 0 : s && confirmedStatuses.includes(s.status) ? 2 : 1;
+          return (
+            <span
+              key={label}
+              className={`step${i === current ? ' on' : i < current ? ' done' : ''}`}
+            >
+              <i>{i < current ? '✓' : i + 1}</i>
+              {label}
+            </span>
+          );
+        })}
+      </div>
+
       {shipmentId === null && (
         <form
+          id="upload-form"
           className="card stack"
           onSubmit={(e) => {
             e.preventDefault();
@@ -83,12 +101,17 @@ export function NewShipment() {
             </Field>
           </div>
           <ErrorBox error={send.error} />
-          <div>
-            <button className="btn pri" disabled={!file || send.isPending || inactive}>
-              {send.isPending ? 'Subiendo…' : 'Revisar archivo'}
-            </button>
-          </div>
         </form>
+      )}
+      {shipmentId === null && (
+        <ActionBar
+          form="upload-form"
+          okLabel={send.isPending ? 'Subiendo…' : 'Revisar archivo'}
+          cancelLabel="Limpiar"
+          okDisabled={!file || send.isPending || inactive}
+          cancelDisabled={!file && !ref && !category}
+          onCancel={reset}
+        />
       )}
 
       {shipmentId !== null && (
@@ -297,18 +320,14 @@ function Review({
         <OkMsg show={confirm.isSuccess} when={confirm.submittedAt}>
           Envío confirmado.
         </OkMsg>
-        <div className="row">
-          <button
-            className="btn pri"
-            disabled={!canConfirm || confirm.isPending}
-            onClick={() => confirm.mutate(undefined)}
-          >
-            {later ? 'Confirmar y agendar' : 'Confirmar y enviar'}
-          </button>
-          <button className="btn" onClick={onReset}>
-            Cancelar y subir otro
-          </button>
-        </div>
+        <ActionBar
+          okLabel={later ? 'Confirmar y agendar' : 'Confirmar y enviar'}
+          cancelLabel="Cancelar y subir otro"
+          onOk={() => confirm.mutate(undefined)}
+          okDisabled={!canConfirm || confirm.isPending}
+          cancelDisabled={false}
+          onCancel={onReset}
+        />
       </section>
 
       {sum.invalid > 0 && (

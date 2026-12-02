@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { post } from '../api';
-import { ErrorBox, Field, OkMsg, PageHead, PasswordInput, useAction } from '../ui';
+import { ActionBar, ErrorBox, Field, OkMsg, PageHead, PasswordInput, useAction } from '../ui';
 
 export function Account() {
   const [current, setCurrent] = useState('');
@@ -20,6 +20,7 @@ export function Account() {
         subtitle="Al cambiarla se cierran las demás sesiones abiertas."
       />
       <form
+        id="password-form"
         className="card stack"
         style={{ maxWidth: 420 }}
         onSubmit={(e) => {
@@ -47,10 +48,17 @@ export function Account() {
         <OkMsg show={change.isSuccess} when={change.submittedAt}>
           Contraseña actualizada.
         </OkMsg>
-        <button className="btn pri" disabled={change.isPending}>
-          Cambiar contraseña
-        </button>
       </form>
+      <ActionBar
+        form="password-form"
+        okLabel="Cambiar contraseña"
+        dirty={Boolean(current || next)}
+        pending={change.isPending}
+        onCancel={() => {
+          setCurrent('');
+          setNext('');
+        }}
+      />
     </>
   );
 }
