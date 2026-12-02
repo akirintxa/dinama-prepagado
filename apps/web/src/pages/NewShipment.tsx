@@ -233,13 +233,15 @@ function Review({
       }),
     [['shipment', s.id], ['shipments'], ['balance']],
   );
+  // Con los duplicados incluidos, el costo, el saldo y la suficiencia se leen de su propio cálculo (QA-003).
+  const cost = includeDup && sum.withDuplicates ? sum.withDuplicates : sum;
   const needsAccept = sum.requiresSegmentAcceptance;
   const canConfirm =
     !inactive &&
     sum.valid + (includeDup ? sum.duplicates : 0) > 0 &&
     (!needsAccept || accept) &&
     (!later || when !== '') &&
-    sum.sufficient;
+    cost.sufficient;
 
   return (
     <div className="stack">
@@ -269,18 +271,18 @@ function Review({
         <div className="grid g2">
           <div className="card kpi hero">
             <div className="l">Costo del envío</div>
-            <div className="v num">{fmtBs(sum.costBs)}</div>
-            <div className="s">Saldo después: {fmtBs(sum.balanceAfterBs)}</div>
+            <div className="v num">{fmtBs(cost.costBs)}</div>
+            <div className="s">Saldo después: {fmtBs(cost.balanceAfterBs)}</div>
           </div>
           <div className="card kpi">
             <div className="l">Saldo disponible hoy</div>
             <div className="v num">{fmtBs(balance.data?.availableBs ?? sum.availableBs)}</div>
           </div>
         </div>
-        {!sum.sufficient && (
+        {!cost.sufficient && (
           <div className="err">
-            El saldo no alcanza para este envío: faltan {fmtBs(sum.shortfallBs)} (≈{' '}
-            {fmtInt(sum.shortfallSegments)} segmentos). Pida una recarga a Dinama y suba el archivo
+            El saldo no alcanza para este envío: faltan {fmtBs(cost.shortfallBs)} (≈{' '}
+            {fmtInt(cost.shortfallSegments)} segmentos). Pida una recarga a Dinama y suba el archivo
             de nuevo.
           </div>
         )}

@@ -47,6 +47,14 @@ export interface ShipmentSummary {
   sufficient: boolean;
   shortfallBs: string | null;
   shortfallSegments: number;
+  /** Costo y saldo si se incluyen también los duplicados; null si no hay duplicados (QA-003). */
+  withDuplicates: {
+    costBs: string | null;
+    balanceAfterBs: string | null;
+    sufficient: boolean;
+    shortfallBs: string | null;
+    shortfallSegments: number;
+  } | null;
   invalidSample: Array<{ rowNumber: number; reason: string }>;
   preview: Array<{
     rowNumber: number;
@@ -221,7 +229,13 @@ async function buildSummary(
   const lotRows = await loadDebitLots(ctx.db, companyId);
   const [company] = await ctx.db.select().from(companies).where(eq(companies.id, companyId));
   const available = lotRows.reduce((acc, l) => acc.plus(l.balanceBs), dec(0));
-  const plan = planForSegments(lotRows, result.totalSegments, company?.overdraftLimitBs ?? '0');
+  const limit = company?.overdraftLimitBs ?? '0';
+  const plan = planForSegments(lotRows, result.totalSegments, limit);
+  const duplicateSegments = result.duplicates.reduce((acc, m) => acc + m.segments, 0);
+  const planDup =
+    result.duplicates.length > 0
+      ? planForSegments(lotRows, result.totalSegments + duplicateSegments, limit)
+      : null;
   return {
     templateType,
     totalRows: result.totalRows,
@@ -230,7 +244,7 @@ async function buildSummary(
     duplicates: result.duplicates.length,
     blacklisted: result.blacklisted.length,
     totalSegments: result.totalSegments,
-    duplicateSegments: result.duplicates.reduce((acc, m) => acc + m.segments, 0),
+    duplicateSegments,
     requiresSegmentAcceptance: result.requiresSegmentAcceptance,
     costBs: plan.ok ? fmt(plan.totalBs) : null,
     availableBs: fmt(available),
@@ -238,6 +252,15 @@ async function buildSummary(
     sufficient: plan.ok,
     shortfallBs: plan.ok ? null : plan.shortfallBs ? fmt(plan.shortfallBs) : null,
     shortfallSegments: plan.ok ? 0 : plan.shortfallSegments,
+    withDuplicates: planDup
+      ? {
+          costBs: planDup.ok ? fmt(planDup.totalBs) : null,
+          balanceAfterBs: planDup.ok ? fmt(available.minus(planDup.totalBs)) : null,
+          sufficient: planDup.ok,
+          shortfallBs: planDup.ok ? null : planDup.shortfallBs ? fmt(planDup.shortfallBs) : null,
+          shortfallSegments: planDup.ok ? 0 : planDup.shortfallSegments,
+        }
+      : null,
     invalidSample: result.invalid.slice(0, INVALID_SAMPLE),
     preview: result.preview.map((m) => ({
       rowNumber: m.rowNumber,

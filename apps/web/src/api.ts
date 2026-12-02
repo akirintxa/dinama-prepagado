@@ -187,6 +187,14 @@ export interface ShipmentSummary {
   sufficient: boolean;
   shortfallBs: string | null;
   shortfallSegments: number;
+  /** Costo y saldo si se incluyen los duplicados; null sin duplicados (los resúmenes viejos no lo traen). */
+  withDuplicates?: {
+    costBs: string | null;
+    balanceAfterBs: string | null;
+    sufficient: boolean;
+    shortfallBs: string | null;
+    shortfallSegments: number;
+  } | null;
   invalidSample: Array<{ rowNumber: number; reason: string }>;
   preview: Array<{
     rowNumber: number;

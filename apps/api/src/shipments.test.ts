@@ -312,6 +312,13 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
         ]),
       );
       expect(s.summary.requiresSegmentAcceptance).toBe(true);
+      // QA-003: el resumen trae el costo con los duplicados incluidos, el doble de lo que cuesta sin ellos
+      const withDup = s.summary.withDuplicates as unknown as {
+        costBs: string;
+        balanceAfterBs: string;
+      };
+      expect(Number(withDup.costBs)).toBeCloseTo(Number(s.summary.costBs) * 2, 3);
+      expect(Number(withDup.balanceAfterBs)).toBeLessThan(Number(s.summary.balanceAfterBs));
       const no = await confirm(s.id);
       expect(no.statusCode).toBe(400);
       expect(no.json().error.code).toBe('segments_not_accepted');

@@ -142,6 +142,18 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       expect(big.statusCode).toBe(400);
     });
 
+    it('los errores de validación nombran el campo en español, no por su nombre técnico (QA-004)', async () => {
+      const bad = await post(admin, '/api/admin/companies', {
+        rif: 'J-1',
+        name: 'Sobregiro malo',
+        serviceSid: 'S',
+        overdraftLimitBs: 'abc',
+      });
+      expect(bad.statusCode).toBe(400);
+      expect(bad.json().error.message).toContain('Límite de sobregiro (Bs): Monto inválido');
+      expect(bad.json().error.message).not.toContain('overdraftLimitBs');
+    });
+
     it('al crear la empresa con su admin se envía el enlace para establecer la clave', async () => {
       await newCompany({ admin: { email: 'jefe@uno.test', name: 'Jefe Uno' } });
       expect(h.mails).toHaveLength(1);
