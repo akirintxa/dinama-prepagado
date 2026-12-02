@@ -25,7 +25,7 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 | ID     | Título                                                                                                                          | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
 | QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                          | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
-| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte | S2 Alta   | Abierto | PR 97                                                                      | 2026-12-02 |                    |
+| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -148,3 +148,14 @@ Probado con un servidor falso en el lugar de Dinama. **Bug nuevo: QA-002.**
 
 - OK con cuerpo corto: 403 con texto, 401 sin cuerpo y 401 con JSON corto fallan al instante, devuelven el costo y muestran el motivo con el texto de Dinama.
 - FALLA con cuerpo largo (500 con HTML, 401 con JSON largo): ver QA-002.
+
+## Ronda 2026-12-02 (PR 99: corrección de QA-002 y aviso de segmentos)
+
+Verificado con un servidor falso en lugar de Dinama. **QA-002 cerrado.**
+
+- OK: con 403 de texto, 500 con HTML largo, 401 vacío y 401 con JSON largo, el envío falla enseguida, devuelve el costo (el saldo vuelve al valor de antes) y avisa a soporte. Ya no queda en "En proceso".
+- OK: el cliente ve solo un motivo corto ("Dinama respondió 500"); el extracto de la respuesta de Dinama (hasta 200 caracteres) va únicamente al correo de soporte y al log de la API.
+- OK: el aviso de segmentos ahora dice "algunos mensajes superan un segmento o llevan tildes o caracteres especiales (se envían en Unicode, 70 caracteres por segmento)"; un mensaje con tildes de 78 caracteres cuenta 2 segmentos y "Hola ñandú" cuenta 1.
+- Nota menor (S4): si Dinama devolviera eco de la petición, el extracto del log y del correo podría traer teléfonos o texto de mensajes. Es solo para soporte y se limita a 200 caracteres.
+- Nota de proceso: el PR 99 se mergeó sin que corriera CI en GitHub; los 181 tests pasan en local según el equipo de desarrollo.
+- Dato: la usuaria hizo un envío real a Dinama y el SMS llegó, con el teléfono en formato 58414… sin "+".
