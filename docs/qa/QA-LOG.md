@@ -56,3 +56,8 @@ Entorno: API y web con pnpm, MySQL/Redis/Mailpit en Docker (el build de imágene
 ## Decisiones de negocio confirmadas
 
 - 2026-12-02: sin tasa del día se usa la última tasa disponible (antes se bloqueaba). Pendiente de verificar cuando se mergee (caso: recarga con fecha sin tasa propia, p. ej. fin de semana).
+
+## Ronda 2026-12-02 (PR 85: última tasa BCV disponible)
+
+- OK (API): fecha sin tasa propia usa la última tasa anterior (25-nov usa la del 20-nov a 50; `bcvFallbackFrom` indica la fecha pedida); fecha con tasa propia no marca arrastre; fecha anterior a toda tasa sigue bloqueando; fecha futura se rechaza; el lote registrado conserva la tasa usada aunque se cargue luego una tasa intermedia.
+- Decisión del 2026-12-02 verificada: **cerrada**.
