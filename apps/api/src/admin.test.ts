@@ -443,6 +443,32 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       expect(res.json().error).toMatchObject({ code: 'bcv_rate_missing', date: '2026-12-02' });
     });
 
+    it('si la fecha no tiene tasa propia usa la última disponible anterior y lo indica', async () => {
+      const c = await newCompany();
+      const pid = await setupPricing();
+      await post(admin, '/api/admin/bcv', {
+        date: '2026-11-26',
+        rate: '49',
+        reason: 'Carga histórica de prueba',
+      });
+      const res = await post(admin, '/api/admin/recharges', {
+        companyId: c.id,
+        productId: pid,
+        paymentDate: '2026-12-01',
+        reference: 'SIN-TASA-DEL-DIA',
+      });
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toMatchObject({ bcvRate: '49.0000', bcvRateDate: '2026-11-26' });
+      const preview = (
+        await post(admin, '/api/admin/recharges/preview', {
+          companyId: c.id,
+          productId: pid,
+          paymentDate: '2026-12-01',
+        })
+      ).json();
+      expect(preview).toMatchObject({ bcvRateDate: '2026-11-26', bcvFallbackFrom: '2026-12-01' });
+    });
+
     it('exige referencia, rechaza fechas futuras y productos borrados', async () => {
       const c = await newCompany();
       const pid = await setupPricing();

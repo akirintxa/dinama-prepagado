@@ -80,6 +80,8 @@ export interface RechargePreview {
   product: { id: number; name: string; volume: number; priceUsd: string };
   paymentDate: DateKey;
   bcvRateDate: DateKey;
+  /** Fecha pedida cuando no tenía tasa propia y se usó la última disponible anterior. */
+  bcvFallbackFrom: DateKey | null;
   bcvRate: string;
   amountBs: string;
   unitPriceBs: string;
@@ -120,6 +122,7 @@ export async function previewRecharge(
     },
     paymentDate,
     bcvRateDate: pick.date,
+    bcvFallbackFrom: pick.fallbackFrom ?? null,
     bcvRate: fmt4(pick.rate),
     amountBs: fmt4(amountBs),
     // Hacia abajo: así 15.000 SMS de la bolsa siempre salen exactos y el sobrante es polvo de redondeo.

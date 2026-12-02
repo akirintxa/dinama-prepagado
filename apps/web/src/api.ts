@@ -142,6 +142,7 @@ export interface RechargePreview {
   product: { id: number; name: string; volume: number; priceUsd: string };
   paymentDate: string;
   bcvRateDate: string;
+  bcvFallbackFrom: string | null;
   bcvRate: string;
   amountBs: string;
   unitPriceBs: string;

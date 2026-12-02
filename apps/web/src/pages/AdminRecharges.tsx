@@ -123,6 +123,12 @@ export function AdminRecharges() {
                   {Number(p.bcvRate).toLocaleString('es-VE', { minimumFractionDigits: 4 })}
                 </b>
               </span>
+              {p.bcvFallbackFrom && (
+                <span className="note">
+                  El {fmtDate(p.bcvFallbackFrom)} no tiene tasa BCV propia: se usa la última
+                  disponible anterior ({fmtDate(p.bcvRateDate)}).
+                </span>
+              )}
               <span>
                 Saldo que se acredita: <b className="num">{fmtBs(p.amountBs)}</b>
               </span>
