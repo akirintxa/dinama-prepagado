@@ -1,4 +1,5 @@
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { companies, users } from '@dinama/db';
@@ -11,12 +12,17 @@ import { adminCompanyRoutes } from './routes/adminCompanies.js';
 import { adminCatalogRoutes } from './routes/adminCatalog.js';
 import { adminFinanceRoutes } from './routes/adminFinance.js';
 import { companyRoutes } from './routes/company.js';
+import { adminForbiddenRoutes } from './routes/adminForbidden.js';
+import { shipmentRoutes } from './routes/shipments.js';
 
 export function buildApp(ctx: AppContext): FastifyInstance {
   const app = Fastify({
     logger: process.env.NODE_ENV === 'test' ? false : { redact: ['req.headers.cookie'] },
   });
   app.register(cookie);
+  app.register(multipart, {
+    limits: { fileSize: ctx.config.MAX_UPLOAD_MB * 1024 * 1024, files: 1, fields: 10 },
+  });
   app.decorateRequest('user', null);
 
   app.addHook('onRequest', async (req) => {
@@ -63,6 +69,8 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   app.register(adminCatalogRoutes(ctx));
   app.register(adminFinanceRoutes(ctx));
   app.register(companyRoutes(ctx));
+  app.register(adminForbiddenRoutes(ctx));
+  app.register(shipmentRoutes(ctx));
 
   // Empresas inactivas pueden entrar, pero no enviar (RF-9); se expone en /api/auth/me.
   void companies;

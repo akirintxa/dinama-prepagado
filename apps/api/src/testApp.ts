@@ -1,4 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { createDb, createPool } from '@dinama/db';
 import { Redis } from 'ioredis';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -30,6 +33,13 @@ export interface TestHarness {
     role: 'dinama_admin' | 'company_admin' | 'company_user';
     companyId?: number | null;
   }): Promise<number>;
+  /** Sube un archivo como multipart/form-data a /api/shipments. */
+  upload(
+    cookie: string | null,
+    file: Buffer,
+    fileName?: string,
+    fields?: Record<string, string>,
+  ): Promise<LightMyRequestResponse>;
   request(
     cookie: string | null,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
@@ -47,6 +57,8 @@ export async function createHarness(): Promise<TestHarness> {
     REDIS_URL: `${baseRedis.replace(/\/\d+$/, '')}/15`,
     SECRET_ENCRYPTION_KEY: TEST_KEY,
     APP_BASE_URL: 'http://localhost:5173',
+    UPLOAD_DIR: mkdtempSync(path.join(tmpdir(), 'dinama-uploads-')),
+    MAX_UPLOAD_MB: '1',
   });
   if (!migrated) {
     execFileSync('pnpm', ['--filter', '@dinama/db', 'migrate'], { stdio: 'pipe' });
@@ -118,9 +130,35 @@ export async function createHarness(): Promise<TestHarness> {
       headers: cookie ? { cookie } : {},
     });
 
+  const upload: TestHarness['upload'] = (cookie, file, fileName = 'envio.xlsx', fields = {}) => {
+    const boundary = '----dinama-test-boundary';
+    const parts: Buffer[] = [];
+    for (const [k, v] of Object.entries(fields))
+      parts.push(
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`),
+      );
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${fileName}"\r\nContent-Type: application/octet-stream\r\n\r\n`,
+      ),
+      file,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    );
+    return app.inject({
+      method: 'POST',
+      url: '/api/shipments',
+      payload: Buffer.concat(parts),
+      headers: {
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+        ...(cookie ? { cookie } : {}),
+      },
+    });
+  };
+
   return {
     app,
     ctx,
+    upload,
     mails,
     mailState,
     clock,

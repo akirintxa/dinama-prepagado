@@ -14,6 +14,8 @@ export interface AppContext {
   now: () => Date;
   /** GET JSON con tiempo máximo; inyectable para pruebas (tasa BCV). */
   fetchJson: (url: string, timeoutMs: number) => Promise<unknown>;
+  /** Registro de errores de trabajos en segundo plano (opcional). */
+  logError?: (err: unknown, msg: string) => void;
 }
 
 export interface Actor {
