@@ -135,7 +135,7 @@ describe.skipIf(!process.env.DATABASE_URL)('despacho a Dinama (rebanada B3)', ()
       headers: Record<string, string>;
       body: Record<string, unknown> & { messages: Array<Record<string, string>> };
     }>;
-    expect(call!.url).toContain('/services/messages?countryCod=VE');
+    expect(call!.url).toContain('/services/messages?countryCod=ve&messageFormat=json');
     expect(call!.headers['x-api-key']).toBe(API_KEY);
     expect(call!.body).toMatchObject({
       type: 'notifyBatch',

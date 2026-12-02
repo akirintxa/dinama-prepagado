@@ -2,7 +2,7 @@
  * Contrato con la API de Dinama (notifyBatch, respuesta y receipt), según la documentación pública
  * de la colección de Postman "API de integración Dinama/Mobisa" (leída el 2026-12-02).
  *
- * - Petición: POST /services/messages?countryCod=VE con x-api-key; `messages` es una lista de
+ * - Petición: POST /services/messages?countryCod=ve&messageFormat=json con x-api-key; `messages` es una lista de
  *   { recipient, message, messageId }; hasta 10.000 mensajes y 6 MB por llamada.
  * - Respuesta: { type: 'ack', errorCode, errorDescription }; 0 = procesada.
  *   Códigos: 1 serviceSID inválido, 2 no autorizado, 3 timeout en la transacción,
@@ -20,7 +20,7 @@ export interface OutgoingMessage {
   text: string;
 }
 
-export const BATCH_PATH = '/services/messages?countryCod=VE';
+export const BATCH_PATH = '/services/messages?countryCod=ve&messageFormat=json';
 
 /** Cuerpo de una llamada notifyBatch. No se usa `sendDate`: agendamos nosotros (plan, RF-28). */
 export function buildBatchBody(serviceSid: string, batch: readonly OutgoingMessage[]) {
