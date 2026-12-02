@@ -206,3 +206,13 @@ Probado con la API y el navegador. **Cerrados QA-003 y QA-004. Bugs nuevos: QA-0
 - Observaciones (S4): la vista previa de una recarga con referencia repetida responde 200 y el error llega solo al confirmar; la referencia ahora es obligatoria (decisión nueva: confirmar con el usuario); las fechas de getOptOut usan hora de Venezuela por suposición y falta la prueba con Dinama real.
 
 - Decisión confirmada (2026-12-02): la referencia de la recarga es obligatoria. Se deja de tratar como observación.
+
+## Ronda 2026-12-02 (PR 105: estilo unificado con pestañas)
+
+Probado en el navegador con cliente administrador, cliente usuario y administrador Dinama. **Sin bugs nuevos.** Siguen abiertos QA-005 y QA-006.
+
+- OK: Inicio con pestañas Resumen e Historial de recargas (con conteo); la pestaña queda en la dirección (`?tab=recargas`) y se mantiene al recargar.
+- OK: Mis envíos con Todos, Agendados y Con errores y sus conteos; el filtro cambia las filas y la vista vacía dice "No hay envíos en esta vista".
+- OK: Usuarios con lista y Agregar usuario; la barra Cancelar/Crear usuario está apagada sin cambios y se activa al escribir; correo repetido y límite de 3 usuarios dan mensajes claros; Cancelar limpia el formulario. La ficha de empresa muestra la misma lista en su pestaña Usuarios.
+- OK: Empresas con lista y Nueva empresa; "Crear empresa" se activa al llenar los datos, lleva a la ficha nueva y un RIF repetido da "Ya existe una empresa con ese RIF".
+- Observaciones (S4): el cliente usuario que entra por dirección a /usuarios ve las pestañas "Usuarios 0 / Agregar usuario" junto al mensaje de falta de permiso (el menú sí oculta la opción); con 3 de 3 usuarios el mensaje dice "Solo el admin Dinama puede aumentarlo (hasta 3)", que confunde porque ya está en el tope; tras crear un usuario la pantalla se queda en "Agregar usuario" en vez de volver a la lista.
