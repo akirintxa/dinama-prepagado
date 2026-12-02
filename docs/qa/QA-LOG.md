@@ -22,9 +22,9 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 
 ## Bugs
 
-| ID     | Título                                                                                 | Severidad | Estado  | Entrega (PR)                                           | Reporte    | Verificado en |
-| ------ | -------------------------------------------------------------------------------------- | --------- | ------- | ------------------------------------------------------ | ---------- | ------------- |
-| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real | S3 Media  | Abierto | Desde la rebanada A (visible en B4, columna "Cargado") | 2026-12-02 |               |
+| ID     | Título                                                                                 | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
+| ------ | -------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
+| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -109,3 +109,23 @@ Probado de punta a punta en el navegador (cliente usuario) con el simulador de D
 2. Un envío cancelado se muestra como "Suspendido". ¿Prefieres "Cancelado"?
 3. Tras "Enviar ahora" la pantalla dice "Quedó agendado" y el envío sale hasta 30 s después (intervalo del planificador). Sugerencia de texto: "Se enviará en unos segundos".
 4. Concordancia: "Incluir también los 1 duplicados (1 segmentos más...)".
+
+## Ronda 2026-12-02 (PR 93: contrato real de Dinama en cliente, webhook y simulador)
+
+Regresión del flujo de envíos con el simulador actualizado. **Sin bugs nuevos.**
+
+- OK: envío inmediato de 20 mensajes despacha y los avisos de entrega llegan (18 entregados, 2 con error con el simulador con fallas); el saldo pasa de reservado a consumido.
+- OK: Dinama caído: 3 intentos, estado "Con error", devolución del costo y mensaje claro.
+- OK: webhook 400 sin cuerpo válido y 404 con token desconocido.
+- OK: en el navegador, Nuevo envío con archivo mixto (validación, aceptar segmentos, confirmar) sigue igual.
+- Sigue abierto QA-001 (fechas 4 h antes), sin cambios en este PR.
+
+## Ronda 2026-12-02 (PR 95: corrección de QA-001, textos y URL real de Dinama)
+
+Verificado con el volumen de MySQL recreado y los navegadores en tres husos horarios (Venezuela, Madrid y UTC). **QA-001 cerrado.**
+
+- OK: la base queda en UTC (`created_at` coincide con la hora real en UTC) y la pantalla muestra siempre hora de Venezuela: "Cargado 12:35 p. m." con hora real de Venezuela 12:35, igual en los tres husos.
+- OK: una agenda escrita a las 3:35 p. m. (hora de Venezuela) queda guardada y se muestra a esa misma hora en los tres navegadores.
+- OK: "Incluir también el 1 duplicado (1 segmento más; se cobran)" con singular correcto.
+- OK: tras "Enviar ahora" dice "Saldrá en unos segundos" y un envío agendado dice "Quedó agendado para el 2/12/26, 3:35 p. m. (hora de Venezuela)".
+- OK: con la URL real de Dinama (`countryCod=ve&messageFormat=json`) el envío inmediato sigue despachando y recibiendo los avisos de entrega (5 de 5 entregados).
