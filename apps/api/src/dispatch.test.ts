@@ -4,7 +4,8 @@ import { companies, ledgerEntries, messages, shipments } from '@dinama/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type TestHarness } from './testApp.js';
-import { MAX_BLOCK_MESSAGES, splitBlocks } from './services/dinamaClient.js';
+import { createServer } from 'node:http';
+import { MAX_BLOCK_MESSAGES, sendBatch, splitBlocks } from './services/dinamaClient.js';
 import { runSchedulerTick } from './services/dispatch.js';
 
 describe('bloques del cliente de Dinama (T48)', () => {
@@ -19,6 +20,29 @@ describe('bloques del cliente de Dinama (T48)', () => {
     expect(blocks.length).toBeGreaterThan(2);
     for (const b of blocks)
       expect(Buffer.byteLength(JSON.stringify(b))).toBeLessThanOrEqual(2 * 1024 * 1024);
+  });
+});
+
+describe('error HTTP de Dinama', () => {
+  it('un 403 no se reintenta y deja un extracto de la respuesta para diagnosticar', async () => {
+    const server = createServer((_req, res) => {
+      res.statusCode = 403;
+      res.end('{"message":"Forbidden"}');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const r = await sendBatch(
+        { baseUrl: `http://127.0.0.1:${port}`, apiKey: 'k', serviceSid: 's', timeoutMs: 2000 },
+        [{ messageId: 'S1-R1', phone: '584121234567', text: 'Hola' }],
+      );
+      expect(r).toEqual({
+        kind: 'api_error',
+        detail: 'Dinama respondió 403: {"message":"Forbidden"}',
+      });
+    } finally {
+      server.close();
+    }
   });
 });
 

@@ -58,8 +58,21 @@ export async function sendBatch(
     });
     if ([502, 503, 504].includes(res.status))
       return { kind: 'no_response', detail: `Dinama respondió ${res.status}` };
-    const body = await res.json().catch(() => null);
-    if (!res.ok) return { kind: 'api_error', detail: `Dinama respondió ${res.status}` };
+    const text = await res.text().catch(() => '');
+    let body: unknown = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+    if (!res.ok) {
+      // Se anexa un extracto de la respuesta para poder diagnosticar (credenciales, IP no permitida, etc.).
+      const excerpt = text.replace(/\s+/g, ' ').trim().slice(0, 200);
+      return {
+        kind: 'api_error',
+        detail: `Dinama respondió ${res.status}${excerpt ? `: ${excerpt}` : ''}`,
+      };
+    }
     const ack = parseAck(body);
     return ack.ok
       ? { kind: 'ok' }
