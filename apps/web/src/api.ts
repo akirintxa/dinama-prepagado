@@ -260,3 +260,35 @@ export async function upload<T>(url: string, file: File, fields: Record<string, 
   }
   return data as T;
 }
+
+export interface OptoutRow {
+  id: number;
+  companyId: number;
+  companyName: string;
+  phone: string;
+  optedOutAt: string;
+  source: 'dinama_sync' | 'initial_load' | 'manual';
+  removedAt: string | null;
+}
+
+export interface OptoutList {
+  total: number;
+  rows: OptoutRow[];
+}
+
+export interface OptoutBulkResult {
+  added: number;
+  reactivated: number;
+  already: number;
+  invalid: string[];
+  invalidCount: number;
+}
+
+export interface OptoutSyncResult {
+  ok: boolean;
+  fetched: number;
+  added: number;
+  reactivated: number;
+  skipped: number;
+  truncated?: boolean;
+}
