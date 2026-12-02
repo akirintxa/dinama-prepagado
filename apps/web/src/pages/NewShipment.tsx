@@ -276,7 +276,8 @@ function Review({
         {needsAccept && (
           <label className="chk">
             <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />{' '}
-            Entiendo que algunos mensajes superan un segmento y se cobra por segmento.
+            Entiendo que algunos mensajes superan un segmento o llevan tildes o caracteres
+            especiales (se envían en Unicode, 70 caracteres por segmento) y se cobra por segmento.
           </label>
         )}
         <div className="stack">
