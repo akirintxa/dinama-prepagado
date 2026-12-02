@@ -7,6 +7,9 @@ export const fmtBs = (v: string | null | undefined) =>
   v == null ? '—' : `Bs ${bs.format(Number(v))}`;
 export const fmtUsd = (v: string | null | undefined) =>
   v == null ? '—' : `USD ${usd.format(Number(v))}`;
+/** Para mostrar un monto del servidor (100.2500) dentro de un campo editable con coma decimal (100,25). */
+export const decInput = (v: string) =>
+  (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v).replace('.', ',');
 /** Acepta montos escritos a la venezolana (925,35 o 1.234,50) y los envía como texto con punto decimal. */
 export const decText = (v: string) => {
   const t = v.trim().replace(/\s/g, '');

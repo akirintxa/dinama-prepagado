@@ -10,7 +10,7 @@ import {
   type Product,
   type Tariffs,
 } from '../api';
-import { decText, fmtBs, fmtDate, fmtInt, fmtUsd, OPERATOR_LABEL } from '../format';
+import { decInput, decText, fmtBs, fmtDate, fmtInt, fmtUsd, OPERATOR_LABEL } from '../format';
 import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
 
 const OPS = ['digitel', 'movistar', 'movilnet'] as const;
@@ -176,6 +176,29 @@ function TariffsCard() {
             .join(' · ')}
         </p>
       )}
+      {t && t.history.length > 0 && (
+        <details className="note">
+          <summary>Histórico de tarifas ({t.history.length})</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Operadora</th>
+                <th className="r">Tarifa</th>
+                <th>Desde</th>
+              </tr>
+            </thead>
+            <tbody>
+              {t.history.map((r) => (
+                <tr key={r.id}>
+                  <td>{OPERATOR_LABEL[r.operator]}</td>
+                  <td className="r num">{fmtBs(r.rateBs)}</td>
+                  <td>{fmtDate(r.validFrom)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
       <p>
         Costo de operadora:{' '}
         <b className="num">{cost.data?.usdPerSms ? fmtUsd(cost.data.usdPerSms) : '—'}</b> por SMS
@@ -289,7 +312,7 @@ function ProductsCard() {
                         id: p.id,
                         name: p.name,
                         volume: String(p.volume),
-                        priceUsd: p.priceUsd,
+                        priceUsd: decInput(p.priceUsd),
                       })
                     }
                   >
@@ -303,7 +326,14 @@ function ProductsCard() {
                           `¿Borrar "${p.name}"? Solo se retira de las recargas nuevas.`,
                         )
                       )
-                        remove.mutate(p.id);
+                        remove.mutate(p.id, {
+                          onSuccess: () => {
+                            if (form.id === p.id) {
+                              reset();
+                              save.reset();
+                            }
+                          },
+                        });
                     }}
                   >
                     Borrar
