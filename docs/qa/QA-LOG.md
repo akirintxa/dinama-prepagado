@@ -22,9 +22,10 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 
 ## Bugs
 
-| ID     | Título                                                                                 | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
-| ------ | -------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
-| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
+| ID     | Título                                                                                                                          | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
+| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                          | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
+| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte | S2 Alta   | Abierto | PR 97                                                                      | 2026-12-02 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -129,3 +130,21 @@ Verificado con el volumen de MySQL recreado y los navegadores en tres husos hora
 - OK: "Incluir también el 1 duplicado (1 segmento más; se cobran)" con singular correcto.
 - OK: tras "Enviar ahora" dice "Saldrá en unos segundos" y un envío agendado dice "Quedó agendado para el 2/12/26, 3:35 p. m. (hora de Venezuela)".
 - OK: con la URL real de Dinama (`countryCod=ve&messageFormat=json`) el envío inmediato sigue despachando y recibiendo los avisos de entrega (5 de 5 entregados).
+
+### Detalle QA-002: error HTTP de Dinama con cuerpo largo deja el envío colgado
+
+- **Dónde**: despacho a Dinama (`dispatch` y `dinamaClient`), introducido por el PR 97 (extracto de la respuesta en el detalle del error).
+- **Pasos**: apuntar `DINAMA_API_URL` a un servidor que responda 500 con un cuerpo HTML largo (por ejemplo, 40 veces `<p>Error interno del servidor </p>`), subir un archivo de 2 mensajes y confirmar con "Enviar ahora".
+- **Esperado**: el envío falla, se devuelve el costo y se avisa a soporte (como con Dinama caído).
+- **Obtenido**: el envío queda "En proceso" sin cambiar; el saldo disponible no se recupera; no llega el correo a soporte. En el log de la API: `Data too long for column 'detail'`. La columna `messages.detail` es `varchar(200)` y el texto "Dinama respondió 500: " más un extracto de 200 caracteres la supera. Pasa también con un JSON de error de más de unos 180 caracteres.
+- **Con cuerpo corto** (403 "IP no permitida...") funciona bien: falla, devuelve el costo y avisa.
+- **Impacto**: dinero retenido y envío colgado sin aviso cuando Dinama responde con una página de error (caso realista ante una caída parcial o un bloqueo del proveedor).
+- **Sugerencia**: recortar el detalle a 200 caracteres incluyendo el prefijo (o ampliar la columna) y agregar una prueba con cuerpo largo.
+- **Observación relacionada (S3)**: el extracto de la respuesta de Dinama se muestra al cliente en Mis envíos (por ejemplo, la IP del servidor). Conviene dejarlo solo en el correo y el log de soporte, y mostrar al cliente un mensaje genérico.
+
+## Ronda 2026-12-02 (PR 97: extracto de la respuesta en errores HTTP de Dinama)
+
+Probado con un servidor falso en el lugar de Dinama. **Bug nuevo: QA-002.**
+
+- OK con cuerpo corto: 403 con texto, 401 sin cuerpo y 401 con JSON corto fallan al instante, devuelven el costo y muestran el motivo con el texto de Dinama.
+- FALLA con cuerpo largo (500 con HTML, 401 con JSON largo): ver QA-002.
