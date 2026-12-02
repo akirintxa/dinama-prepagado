@@ -22,9 +22,14 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 
 ## Bugs
 
-| ID     | Título                                                                                 | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
-| ------ | -------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
-| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
+| ID     | Título                                                                                                                                 | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
+| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                                 | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
+| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte        | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
+| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye | S3 Media  | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                       | S4 Baja   | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")  | S2 Alta   | Abierto | PR 103                                                                     | 2026-12-02 |                    |
+| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                 | S4 Baja   | Abierto | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -129,3 +134,75 @@ Verificado con el volumen de MySQL recreado y los navegadores en tres husos hora
 - OK: "Incluir también el 1 duplicado (1 segmento más; se cobran)" con singular correcto.
 - OK: tras "Enviar ahora" dice "Saldrá en unos segundos" y un envío agendado dice "Quedó agendado para el 2/12/26, 3:35 p. m. (hora de Venezuela)".
 - OK: con la URL real de Dinama (`countryCod=ve&messageFormat=json`) el envío inmediato sigue despachando y recibiendo los avisos de entrega (5 de 5 entregados).
+
+### Detalle QA-002: error HTTP de Dinama con cuerpo largo deja el envío colgado
+
+- **Dónde**: despacho a Dinama (`dispatch` y `dinamaClient`), introducido por el PR 97 (extracto de la respuesta en el detalle del error).
+- **Pasos**: apuntar `DINAMA_API_URL` a un servidor que responda 500 con un cuerpo HTML largo (por ejemplo, 40 veces `<p>Error interno del servidor </p>`), subir un archivo de 2 mensajes y confirmar con "Enviar ahora".
+- **Esperado**: el envío falla, se devuelve el costo y se avisa a soporte (como con Dinama caído).
+- **Obtenido**: el envío queda "En proceso" sin cambiar; el saldo disponible no se recupera; no llega el correo a soporte. En el log de la API: `Data too long for column 'detail'`. La columna `messages.detail` es `varchar(200)` y el texto "Dinama respondió 500: " más un extracto de 200 caracteres la supera. Pasa también con un JSON de error de más de unos 180 caracteres.
+- **Con cuerpo corto** (403 "IP no permitida...") funciona bien: falla, devuelve el costo y avisa.
+- **Impacto**: dinero retenido y envío colgado sin aviso cuando Dinama responde con una página de error (caso realista ante una caída parcial o un bloqueo del proveedor).
+- **Sugerencia**: recortar el detalle a 200 caracteres incluyendo el prefijo (o ampliar la columna) y agregar una prueba con cuerpo largo.
+- **Observación relacionada (S3)**: el extracto de la respuesta de Dinama se muestra al cliente en Mis envíos (por ejemplo, la IP del servidor). Conviene dejarlo solo en el correo y el log de soporte, y mostrar al cliente un mensaje genérico.
+
+## Ronda 2026-12-02 (PR 97: extracto de la respuesta en errores HTTP de Dinama)
+
+Probado con un servidor falso en el lugar de Dinama. **Bug nuevo: QA-002.**
+
+- OK con cuerpo corto: 403 con texto, 401 sin cuerpo y 401 con JSON corto fallan al instante, devuelven el costo y muestran el motivo con el texto de Dinama.
+- FALLA con cuerpo largo (500 con HTML, 401 con JSON largo): ver QA-002.
+
+## Ronda 2026-12-02 (PR 99: corrección de QA-002 y aviso de segmentos)
+
+Verificado con un servidor falso en lugar de Dinama. **QA-002 cerrado.**
+
+- OK: con 403 de texto, 500 con HTML largo, 401 vacío y 401 con JSON largo, el envío falla enseguida, devuelve el costo (el saldo vuelve al valor de antes) y avisa a soporte. Ya no queda en "En proceso".
+- OK: el cliente ve solo un motivo corto ("Dinama respondió 500"); el extracto de la respuesta de Dinama (hasta 200 caracteres) va únicamente al correo de soporte y al log de la API.
+- OK: el aviso de segmentos ahora dice "algunos mensajes superan un segmento o llevan tildes o caracteres especiales (se envían en Unicode, 70 caracteres por segmento)"; un mensaje con tildes de 78 caracteres cuenta 2 segmentos y "Hola ñandú" cuenta 1.
+- Nota menor (S4): si Dinama devolviera eco de la petición, el extracto del log y del correo podría traer teléfonos o texto de mensajes. Es solo para soporte y se limita a 200 caracteres.
+- Nota de proceso: el PR 99 se mergeó sin que corriera CI en GitHub; los 181 tests pasan en local según el equipo de desarrollo.
+- Dato: la usuaria hizo un envío real a Dinama y el SMS llegó, con el teléfono en formato 58414… sin "+".
+
+## Ronda 2026-12-02 (PR 100: revisión de lista negra al despachar)
+
+Probado con datos reales: números agregados a la lista negra después de confirmar el envío.
+
+- OK: al despachar, esos números no se envían, quedan con el error "En lista negra al despachar" y su costo se devuelve (reembolso de Bs 3,60 por 2 números en el ledger).
+- OK: el envío muestra "2 mensajes no salieron porque el número pidió no recibir mensajes (lista negra); su costo fue devuelto."
+
+## Ronda 2026-12-02 (PR 101: rediseño v7 del portal)
+
+Probado en el navegador con un archivo realista de 73 filas (administrador, cliente administrador y cliente usuario). **Bugs nuevos: QA-003 y QA-004.**
+
+- OK: ficha de empresa con pestañas, interruptor de estado y borrado en Avanzado; barra fija Guardar/Cancelar que solo se activa con cambios.
+- OK: Recargas (Nueva recarga: calcular y confirmar; Historial), pestañas de Tasa BCV, tarifas y productos, y Mi contraseña.
+- OK: Nuevo envío por pasos: 60 válidos, 3 inválidos con motivo, 2 duplicados, 1 en lista negra; "Confirmar y enviar" se activa solo al aceptar el aviso de segmentos; un identificador repetido se rechaza con mensaje claro; agendar aparece en Mis envíos con opción Cancelar.
+- QA-003: al marcar "Incluir también los 2 duplicados" el costo sigue en Bs 108,00 y el saldo después no cambia; el cobro real sí los suma.
+- QA-004: el error del formulario muestra el nombre técnico del campo.
+- Observación (S4): tras guardar la clave API, el formulario puede seguir mostrando "Tienes cambios sin guardar".
+- Preguntas de negocio abiertas: ¿recarga con la misma referencia debe bloquearse? ¿cambiar la clave por la misma actual se acepta?
+
+## Decisiones de negocio confirmadas (2026-12-02, segunda tanda)
+
+- La referencia de una recarga es única: repetirla debe mostrar un error claro ("esa referencia ya existe").
+- Cambiar la contraseña por la misma actual: se acepta.
+- Mensajes con error de entrega: por ahora se cobran, porque el usuario escribe el número.
+- El estado "Suspendido" pasa a llamarse "Cancelado".
+
+Criterios de QA a verificar en el próximo PR: referencia duplicada rechazada con mensaje claro (y que no se acredite saldo dos veces, también con envíos simultáneos); "Cancelado" en todas las pantallas, filtros y correos; y revisar con desarrollo si el reembolso actual de errores de entrega contradice la decisión de cobrarlos.
+
+## Ronda 2026-12-02 (PRs 102 y 103: referencias únicas, "Cancelado", bajas con Dinama)
+
+Probado con la API y el navegador. **Cerrados QA-003 y QA-004. Bugs nuevos: QA-005 y QA-006.**
+
+- OK (QA-003): al marcar "Incluir duplicados" el costo pasa de Bs 108,00 a Bs 111,60 y el saldo después se ajusta.
+- OK (QA-004): el error dice "Límite de sobregiro (Bs): Monto inválido".
+- OK: una referencia repetida da 409 "Ya existe una recarga con la referencia X", también en minúsculas; la referencia vacía da 400 "La referencia del pago es obligatoria". Para otra empresa con la misma referencia también se rechaza.
+- OK: "Cancelado" aparece en Mis envíos del cliente; ya no queda "Suspendido" en el código.
+- OK (PR 102): la sincronización de bajas trae las bajas, ignora el número de España, junta el número repetido, es idempotente (2.ª llamada: 0 nuevos) y el cliente no puede usarla (403). Un número sincronizado queda excluido en un envío nuevo. Con Dinama sin respuesta devuelve 400 "Tiempo de espera agotado".
+- QA-005: con 5 u 8 peticiones al mismo tiempo con la misma referencia se crearon 2 y hasta 8 recargas (saldo acreditado varias veces). Un doble clic o un reintento puede duplicar dinero. Sugerencia: índice único en `lots.payment_ref` (por empresa o global, según la decisión) y manejar el error de duplicado.
+- QA-006: el guardado funciona (Dinama recibe la clave nueva), pero el formulario no se limpia.
+- Observaciones (S4): la vista previa de una recarga con referencia repetida responde 200 y el error llega solo al confirmar; la referencia ahora es obligatoria (decisión nueva: confirmar con el usuario); las fechas de getOptOut usan hora de Venezuela por suposición y falta la prueba con Dinama real.
+
+- Decisión confirmada (2026-12-02): la referencia de la recarga es obligatoria. Se deja de tratar como observación.
