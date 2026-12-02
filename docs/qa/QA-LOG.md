@@ -48,3 +48,11 @@ Entorno: API y web con pnpm, MySQL/Redis/Mailpit en Docker (el build de imágene
 
 - Una fecha sin tasa propia (p. ej. fin de semana o feriado) bloquea la recarga aunque exista tasa de un día anterior. Es coherente con "una tasa por día", pero hay que confirmar si se quiere arrastrar la última tasa publicada.
 - Borrado de empresa sin actividad: pedido por el usuario, aún no existe endpoint (es funcionalidad pendiente).
+
+## Ronda 2026-12-02 (PR 83: borrar empresas sin actividad)
+
+- OK (API): empresa sin actividad se borra (204) con sus usuarios y la bitácora conserva el rastro (`company.delete`); con recargas responde 409 `company_has_activity`; inexistente 404; rol cliente 403; sin sesión 401.
+
+## Decisiones de negocio confirmadas
+
+- 2026-12-02: sin tasa del día se usa la última tasa disponible (antes se bloqueaba). Pendiente de verificar cuando se mergee (caso: recarga con fecha sin tasa propia, p. ej. fin de semana).
