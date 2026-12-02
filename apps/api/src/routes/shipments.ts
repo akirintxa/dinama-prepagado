@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import { badRequest } from '../errors.js';
 import { parse, requireCompanyId, requireUser } from '../http.js';
+import { cancelShipment, confirmShipment } from '../services/shipmentBilling.js';
 import {
   createShipment,
   getShipment,
@@ -12,6 +13,12 @@ import {
 } from '../services/shipments.js';
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
+const confirmBody = z.object({
+  includeDuplicates: z.boolean().default(false),
+  acceptSegments: z.boolean().default(false),
+  /** Fecha y hora de salida (hora de Venezuela si no trae zona); vacío = inmediato. */
+  scheduledAt: z.string().trim().min(1).optional(),
+});
 const rowsQuery = z.object({
   state: z.enum(['valid', 'invalid', 'duplicate', 'blacklisted']).default('valid'),
   limit: z.coerce.number().int().min(1).max(500).default(100),
@@ -77,5 +84,26 @@ export const shipmentRoutes =
       const q = parse(rowsQuery, req.query);
       await getShipment(ctx, companyId, id);
       return listRows(ctx, id, q.state, q.limit, q.offset);
+    });
+
+    app.post('/api/shipments/:id/confirm', async (req) => {
+      const companyId = requireCompanyId(req);
+      const user = requireUser(req);
+      const { id } = parse(idParam, req.params);
+      const body = parse(confirmBody, req.body ?? {});
+      return confirmShipment(ctx, {
+        companyId,
+        userId: user.id,
+        shipmentId: id,
+        ip: req.ip,
+        ...body,
+      });
+    });
+
+    app.post('/api/shipments/:id/cancel', async (req) => {
+      const companyId = requireCompanyId(req);
+      const user = requireUser(req);
+      const { id } = parse(idParam, req.params);
+      return cancelShipment(ctx, { companyId, userId: user.id, shipmentId: id, ip: req.ip });
     });
   };

@@ -251,6 +251,15 @@ export const shipments = mysqlTable(
     /** Resumen de la validación (conteos, segmentos, costo, vista previa). */
     summary: json('summary'),
     errorMessage: varchar('error_message', { length: 500 }),
+    /** Al confirmar (RF-25): cuándo sale, si se incluyeron duplicados y lo debitado. */
+    scheduledAt: timestamp('scheduled_at'),
+    includeDuplicates: boolean('include_duplicates').notNull().default(false),
+    billedSegments: int('billed_segments'),
+    billedBs: decimal('billed_bs', { precision: 20, scale: 4 }),
+    confirmedAt: timestamp('confirmed_at'),
+    confirmedBy: fk('confirmed_by').references(() => users.id),
+    cancelledAt: timestamp('cancelled_at'),
+    cancelledBy: fk('cancelled_by').references(() => users.id),
     createdBy: fk('created_by')
       .notNull()
       .references(() => users.id),
@@ -261,6 +270,25 @@ export const shipments = mysqlTable(
     uniqueIndex('shipments_company_ref_uq').on(t.companyId, t.externalRef),
     index('shipments_company_idx').on(t.companyId, t.createdAt),
   ],
+);
+
+/** De qué lotes se debitó cada envío, para poder devolver exactamente lo cobrado (RF-29, 30). */
+export const shipmentAllocations = mysqlTable(
+  'shipment_allocations',
+  {
+    id: id(),
+    shipmentId: fk('shipment_id')
+      .notNull()
+      .references(() => shipments.id),
+    lotId: fk('lot_id')
+      .notNull()
+      .references(() => lots.id),
+    segments: int('segments').notNull(),
+    unitPriceBs: decimal('unit_price_bs', { precision: 20, scale: 8 }).notNull(),
+    amountBs: decimal('amount_bs', { precision: 20, scale: 4 }).notNull(),
+    refundedSegments: int('refunded_segments').notNull().default(0),
+  },
+  (t) => [index('shipment_allocations_idx').on(t.shipmentId)],
 );
 
 /** Filas de la carga ya validadas, antes de confirmar el envío (RF-22). */

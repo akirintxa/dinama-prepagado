@@ -1,5 +1,14 @@
 import { buildSimple, buildTemplate } from '@dinama/core/testFiles';
-import { forbiddenPhrases, optoutNumbers, rejectedUploads, uploadRows } from '@dinama/db';
+import {
+  companies,
+  forbiddenPhrases,
+  ledgerEntries,
+  lotBalances,
+  optoutNumbers,
+  rejectedUploads,
+  uploadRows,
+} from '@dinama/db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type TestHarness } from './testApp.js';
 
@@ -219,5 +228,152 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
     // desactivada: ya no rechaza
     const created = (await h.upload(cli, await buildSimple([['0412-1234567', 'premio']]))).json();
     expect((await waitDone(cli, created.id)).status).toBe('ready');
+  });
+
+  describe('confirmar, cobrar y cancelar (B2)', () => {
+    const rowsOf = (n: number, text = 'Hola') =>
+      Array.from({ length: n }, (_, i): [string, string] => [`0412${String(1000000 + i)}`, text]);
+    async function ready(file: Buffer, cookie = cli) {
+      const created = (await h.upload(cookie, file)).json();
+      const done = await waitDone(cookie, created.id);
+      expect(done.status).toBe('ready');
+      return done as { id: number; summary: Record<string, string | number> };
+    }
+    const balance = async (cookie = cli) => (await h.request(cookie, 'GET', '/api/balance')).json();
+    const confirm = (id: number, body: unknown = {}, cookie = cli) =>
+      h.request(cookie, 'POST', `/api/shipments/${id}/confirm`, body);
+
+    it('al confirmar debita el costo, queda agendado y se ve como reservado', async () => {
+      const before = await balance();
+      const s = await ready(await buildSimple(rowsOf(10)));
+      const res = await confirm(s.id);
+      expect(res.statusCode).toBe(200);
+      expect(res.json().totalBs).toBe(s.summary.costBs);
+      const after = await balance();
+      expect(Number(before.availableBs) - Number(after.availableBs)).toBeCloseTo(
+        Number(s.summary.costBs),
+        4,
+      );
+      expect(after.reservedBs).toBe(s.summary.costBs);
+      const sh = (await h.request(cli, 'GET', `/api/shipments/${s.id}`)).json();
+      expect(sh.status).toBe('scheduled');
+      expect(sh.billedSegments).toBe(10);
+      const entries = await h.ctx.db
+        .select()
+        .from(ledgerEntries)
+        .where(eq(ledgerEntries.type, 'debit'));
+      expect(entries.length).toBeGreaterThan(0);
+      expect(entries.every((e) => e.amountBs.startsWith('-') && e.shipmentId === s.id)).toBe(true);
+    });
+
+    it('no se puede confirmar dos veces ni en paralelo: solo se cobra una', async () => {
+      const s = await ready(await buildSimple(rowsOf(5)));
+      const [a, b] = await Promise.all([confirm(s.id), confirm(s.id)]);
+      expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+      const debits = await h.ctx.db
+        .select()
+        .from(ledgerEntries)
+        .where(eq(ledgerEntries.type, 'debit'));
+      const total = debits.reduce((acc, e) => acc + Math.abs(Number(e.amountBs)), 0);
+      expect(total).toBeCloseTo(Number(s.summary.costBs), 4);
+    });
+
+    it('rechaza el envío completo si el saldo no alcanza, sin cobrar nada (RF-26)', async () => {
+      await h.ctx.db.update(lotBalances).set({ balanceBs: '3.0000' });
+      const s = await ready(await buildSimple(rowsOf(10)));
+      expect(s.summary.sufficient).toBe(false);
+      const res = await confirm(s.id);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe('insufficient_balance');
+      expect(res.json().error.shortfallSegments).toBeGreaterThan(0);
+      expect((await balance()).availableBs).toBe('3.0000');
+      const sh = (await h.request(cli, 'GET', `/api/shipments/${s.id}`)).json();
+      expect(sh.status).toBe('ready');
+    });
+
+    it('con sobregiro permite saldo negativo hasta el límite (RF-27)', async () => {
+      await h.ctx.db.update(lotBalances).set({ balanceBs: '3.0000' });
+      await h.ctx.db.update(companies).set({ overdraftLimitBs: '10.0000' });
+      const s1 = await ready(await buildSimple(rowsOf(4)));
+      expect(s1.summary.sufficient).toBe(true);
+      expect((await confirm(s1.id)).statusCode).toBe(200);
+      expect(Number((await balance()).availableBs)).toBeLessThan(0);
+      // el margen ya casi se usó: otro envío grande no entra
+      const s2 = await ready(await buildSimple(rowsOf(10)));
+      expect((await confirm(s2.id)).json().error.code).toBe('insufficient_balance');
+    });
+
+    it('exige aceptar el cobro por segmentos y permite incluir duplicados', async () => {
+      const long = 'x'.repeat(200); // 2 segmentos
+      const s = await ready(
+        await buildSimple([
+          ['0412-1111111', long],
+          ['0412-1111111', long],
+        ]),
+      );
+      expect(s.summary.requiresSegmentAcceptance).toBe(true);
+      const no = await confirm(s.id);
+      expect(no.statusCode).toBe(400);
+      expect(no.json().error.code).toBe('segments_not_accepted');
+      const ok = await confirm(s.id, { acceptSegments: true, includeDuplicates: true });
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json().segments).toBe(4); // 2 + 2 del duplicado
+    });
+
+    it('valida la fecha de agenda: no pasada y máximo 30 días (RF-47)', async () => {
+      const s = await ready(await buildSimple(rowsOf(2)));
+      const past = await confirm(s.id, { scheduledAt: '2026-12-01T10:00' });
+      expect(past.json().error.code).toBe('schedule_in_past');
+      const far = await confirm(s.id, { scheduledAt: '2027-01-15T10:00' });
+      expect(far.json().error.code).toBe('schedule_too_far');
+      const ok = await confirm(s.id, { scheduledAt: '2026-12-20T09:30' });
+      expect(ok.statusCode).toBe(200);
+      const sh = (await h.request(cli, 'GET', `/api/shipments/${s.id}`)).json();
+      expect(sh.scheduledAt).toBe('2026-12-20T13:30:00.000Z'); // 09:30 en Caracas
+    });
+
+    it('cancelar devuelve exactamente lo cobrado y deja el envío suspendido (RF-29)', async () => {
+      const before = await balance();
+      const s = await ready(await buildSimple(rowsOf(8)));
+      await confirm(s.id);
+      const res = await h.request(cli, 'POST', `/api/shipments/${s.id}/cancel`);
+      expect(res.statusCode).toBe(200);
+      expect(res.json().refundedBs).toBe(s.summary.costBs);
+      const after = await balance();
+      expect(after.availableBs).toBe(before.availableBs);
+      expect(after.reservedBs).toBe('0.0000');
+      const sh = (await h.request(cli, 'GET', `/api/shipments/${s.id}`)).json();
+      expect(sh.status).toBe('suspended');
+      const again = await h.request(cli, 'POST', `/api/shipments/${s.id}/cancel`);
+      expect(again.json().error.code).toBe('cannot_cancel');
+      const refunds = await h.ctx.db
+        .select()
+        .from(ledgerEntries)
+        .where(eq(ledgerEntries.type, 'refund'));
+      expect(refunds.length).toBeGreaterThan(0);
+    });
+
+    it('no confirma si la empresa está inactiva y no toca envíos de otra empresa', async () => {
+      const s = await ready(await buildSimple(rowsOf(2)));
+      const other = (
+        await h.request(admin, 'POST', '/api/admin/companies', {
+          rif: 'J-99999999-9',
+          name: 'Empresa Dos',
+          serviceSid: 'SID2',
+          apiKey: 'otra-clave-secreta',
+          keyword: 'DOS',
+        })
+      ).json().id;
+      await h.seedUser({ email: 'x@dos.test', role: 'company_admin', companyId: other });
+      const cookie2 = (await h.login('x@dos.test')).cookie;
+      expect((await confirm(s.id, {}, cookie2)).statusCode).toBe(404);
+      expect((await h.request(cookie2, 'POST', `/api/shipments/${s.id}/cancel`)).statusCode).toBe(
+        404,
+      );
+      await h.request(admin, 'PATCH', `/api/admin/companies/${companyId}`, { active: false });
+      const res = await confirm(s.id);
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe('company_inactive');
+    });
   });
 });

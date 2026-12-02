@@ -15,6 +15,7 @@ import type { AppContext } from '../context.js';
 import { badRequest, conflict, notFound } from '../errors.js';
 import { audit } from './audit.js';
 import { loadRateMap, today } from './bcv.js';
+import { reservedBs } from './shipmentBilling.js';
 
 export interface BalanceView {
   rechargedBs: string;
@@ -58,7 +59,7 @@ export async function companyBalance(
   return {
     rechargedBs: fmt4(rechargedBs),
     consumedBs: fmt4(rechargedBs.minus(availableBs)),
-    reservedBs: fmt4(0),
+    reservedBs: await reservedBs(ctx.db, companyId),
     availableBs: fmt4(availableBs),
     availableSms: availableSms(
       rows.map((r) => ({ id: String(r.id), balanceBs: r.balanceBs, unitPriceBs: r.unitPriceBs })),
