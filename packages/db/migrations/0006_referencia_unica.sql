@@ -1,0 +1,1 @@
+ALTER TABLE `lots` ADD CONSTRAINT `lots_payment_ref_uq` UNIQUE(`payment_ref`);

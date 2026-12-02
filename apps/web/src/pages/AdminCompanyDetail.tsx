@@ -47,14 +47,19 @@ export function AdminCompanyDetail() {
   const [form, setForm] = useState(initial);
   useEffect(() => setForm(initial), [initial]);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
-  const save = useAction(() => {
-    const { apiKey, ...rest } = form;
-    return patch(`/api/admin/companies/${id}`, {
-      ...rest,
-      overdraftLimitBs: decText(rest.overdraftLimitBs),
-      ...(apiKey ? { apiKey } : {}),
-    });
-  }, [['company', id], ['companies']]);
+  const save = useAction(
+    () => {
+      const { apiKey, ...rest } = form;
+      return patch(`/api/admin/companies/${id}`, {
+        ...rest,
+        overdraftLimitBs: decText(rest.overdraftLimitBs),
+        ...(apiKey ? { apiKey } : {}),
+      });
+    },
+    [['company', id], ['companies']],
+    // La clave guardada nunca se vuelve a mostrar: se vacía el campo para que no quede "sin guardar" (QA-006).
+    () => setForm((f) => ({ ...f, apiKey: '' })),
+  );
   const toggle = useAction(
     () => patch(`/api/admin/companies/${id}`, { active: !c?.active }),
     [['company', id], ['companies']],

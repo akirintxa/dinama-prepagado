@@ -1,4 +1,4 @@
-import { auditLog, companies, ledgerEntries, lotBalances, users } from '@dinama/db';
+import { auditLog, companies, ledgerEntries, lotBalances, lots, users } from '@dinama/db';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, PASSWORD, type TestHarness } from './testApp.js';
@@ -423,6 +423,20 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
       expect(again.json().error.message).toContain('PAGO-UNICO');
       const other = await post(admin, '/api/admin/recharges', { ...body, reference: 'PAGO-OTRO' });
       expect(other.statusCode).toBe(201);
+    });
+
+    it('con peticiones simultáneas con la misma referencia solo se acredita una (QA-005)', async () => {
+      const c = await newCompany();
+      const pid = await setupPricing();
+      const body = { companyId: c.id, productId: pid, reference: 'PAGO-CARRERA' };
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () => post(admin, '/api/admin/recharges', body)),
+      );
+      const codes = results.map((r) => r.statusCode);
+      expect(codes.filter((x) => x === 201)).toHaveLength(1);
+      expect(codes.filter((x) => x === 409)).toHaveLength(7);
+      const rows = await h.ctx.db.select().from(lots).where(eq(lots.paymentRef, 'PAGO-CARRERA'));
+      expect(rows).toHaveLength(1);
     });
 
     it('si el pago se registra días después usa la tasa del día del pago (y el fin de semana, la del último día hábil)', async () => {
