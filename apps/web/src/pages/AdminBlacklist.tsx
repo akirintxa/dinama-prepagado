@@ -140,6 +140,9 @@ export function AdminBlacklist() {
             />{' '}
             Mostrar también los que ya se quitaron
           </label>
+          {search.trim() !== '' && !/\d/.test(search) && (
+            <div className="warn-box">Escribe al menos un dígito para buscar por número.</div>
+          )}
           <ErrorBox error={list.error ?? remove.error} />
           {list.data && list.data.rows.length === 0 && (
             <p className="muted">No hay números en la lista negra con estos filtros.</p>
