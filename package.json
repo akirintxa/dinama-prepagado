@@ -17,7 +17,8 @@
     "db:migrate": "pnpm --filter @dinama/db migrate",
     "api:dev": "pnpm --filter @dinama/api dev",
     "admin:create": "pnpm --filter @dinama/api admin:create",
-    "seed:dev": "pnpm --filter @dinama/api seed:dev"
+    "seed:dev": "pnpm --filter @dinama/api seed:dev",
+    "seed:demo-data": "pnpm --filter @dinama/api seed:demo-data"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

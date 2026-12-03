@@ -1,0 +1,10 @@
+# Opcional: construye la imagen desde el código en lugar de descargarla.
+# Uso (desde esta carpeta, con el repositorio clonado):
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  api:
+    build: ..
+  dinama-sim:
+    build: ..
+  web:
+    build: ..
