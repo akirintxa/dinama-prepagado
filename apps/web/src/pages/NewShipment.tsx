@@ -303,9 +303,15 @@ function Review({
         </div>
         {!cost.sufficient && (
           <div className="err">
-            El saldo no alcanza para este envío: faltan {fmtBs(cost.shortfallBs)} (≈{' '}
-            {plural(cost.shortfallSegments, 'segmento', 'segmentos')}). Pida una recarga a Dinama y
-            suba el archivo de nuevo.
+            {cost.shortfallBs ? (
+              <>
+                El saldo no alcanza para este envío: faltan {fmtBs(cost.shortfallBs)} (≈{' '}
+                {plural(cost.shortfallSegments, 'segmento', 'segmentos')}).
+              </>
+            ) : (
+              <>Tu empresa todavía no tiene saldo para este envío (aún no hay recargas).</>
+            )}{' '}
+            Pida una recarga a Dinama y suba el archivo de nuevo.
           </div>
         )}
         {sum.duplicates > 0 && (

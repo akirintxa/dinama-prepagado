@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { get, patch, type RejectedUpload, type ReviewStatus } from '../api';
 import { fmtDateTime } from '../format';
-import { ErrorBox, Field, PageHead, Pill, useAction } from '../ui';
+import { ErrorBox, Field, OkMsg, PageHead, Pill, useAction } from '../ui';
 
 const STATUS_LABEL: Record<ReviewStatus, string> = {
   pending: 'Pendiente',
@@ -32,6 +32,7 @@ export function AdminRejected() {
       patch(`/api/admin/rejected-uploads/${v.id}`, { reviewStatus: v.reviewStatus }),
     [['rejected-uploads']],
   );
+  const [changed, setChanged] = useState<{ file: string; status: ReviewStatus } | null>(null);
 
   return (
     <>
@@ -51,6 +52,14 @@ export function AdminRejected() {
           </select>
         </Field>
         <ErrorBox error={list.error ?? review.error} />
+        <OkMsg show={review.isSuccess && changed !== null} when={review.submittedAt}>
+          {changed &&
+            `"${changed.file}" pasó a ${STATUS_LABEL[changed.status]}.${
+              status !== '' && status !== changed.status
+                ? ` Ya no aparece con el filtro ${STATUS_LABEL[status]}; elige "Todos" para verlo.`
+                : ''
+            }`}
+        </OkMsg>
         {list.data && list.data.length === 0 && (
           <p className="muted">No hay archivos rechazados con este estado.</p>
         )}
@@ -100,9 +109,13 @@ export function AdminRejected() {
                         aria-label={`Cambiar estado de ${r.fileName}`}
                         value={r.reviewStatus}
                         disabled={review.isPending}
-                        onChange={(e) =>
-                          review.mutate({ id: r.id, reviewStatus: e.target.value as ReviewStatus })
-                        }
+                        onChange={(e) => {
+                          const next = e.target.value as ReviewStatus;
+                          review.mutate(
+                            { id: r.id, reviewStatus: next },
+                            { onSuccess: () => setChanged({ file: r.fileName, status: next }) },
+                          );
+                        }}
                       >
                         {ORDER.map((s) => (
                           <option key={s} value={s}>
