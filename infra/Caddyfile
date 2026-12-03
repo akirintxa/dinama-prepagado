@@ -1,0 +1,24 @@
+# DOMAIN viene de infra/.env.prod (por ejemplo prepago.midominio.com). Caddy pide y renueva el certificado solo.
+{$DOMAIN} {
+	encode gzip
+
+	# API, salud y webhook de Dinama van a la aplicación.
+	@app path /api/* /health /webhooks/*
+	handle @app {
+		reverse_proxy api:3000
+	}
+
+	# Todo lo demás es la web (aplicación de una sola página).
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { get, patch, post, type UserRow } from '../api';
 import { fmtDateTime, ROLE_LABEL } from '../format';
-import { ActionBar, ErrorBox, Field, OkMsg, Pill, Tabs, useAction } from '../ui';
+import { ActionBar, ErrorBox, Field, OkMsg, Pill, Tabs, useAction, useConfirm } from '../ui';
 
 interface Props {
   /** Lista de usuarios. */
@@ -47,12 +47,14 @@ export function UserManager({
     refresh,
     done,
   );
+  const [ask, dialog] = useConfirm();
   const link = useAction((u: UserRow) => post(`${itemUrl}/${u.id}/reset-link`), refresh);
   const rows = users.data ?? [];
   // Sin permiso (u otro error al listar) no tiene sentido mostrar pestañas ni formularios.
   if (users.error) return <ErrorBox error={users.error} />;
   return (
     <div className="stack">
+      {dialog}
       {seats && (
         <p className="note">
           Usuarios activos: <b>{seats.active}</b> de {seats.max} permitidos (incluye al admin de la
@@ -129,7 +131,15 @@ export function UserManager({
                     {u.id !== currentUserId && (
                       <button
                         className={`btn sm ${u.active ? 'dng' : ''}`}
-                        onClick={() => toggle.mutate(u)}
+                        onClick={() =>
+                          u.active
+                            ? ask({
+                                message: `¿Desactivar a ${u.name}? No podrá entrar al portal hasta que lo actives de nuevo; su historial se conserva.`,
+                                okLabel: 'Desactivar',
+                                onYes: () => toggle.mutate(u),
+                              })
+                            : toggle.mutate(u)
+                        }
                         disabled={toggle.isPending}
                       >
                         {u.active ? 'Desactivar' : 'Activar'}

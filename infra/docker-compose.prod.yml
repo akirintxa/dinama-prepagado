@@ -1,0 +1,104 @@
+# Producción básica en un solo servidor (VPS). Guía: docs/deploy/produccion.md
+# Uso: docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Defina MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: dinama
+      MYSQL_USER: dinama
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD}
+      TZ: UTC
+    command:
+      - '--character-set-server=utf8mb4'
+      - '--collation-server=utf8mb4_0900_ai_ci'
+      - '--log-bin-trust-function-creators=1'
+      - '--default-time-zone=+00:00'
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: dinama-prepagado-app
+    restart: unless-stopped
+    working_dir: /app
+    command: sh -c 'pnpm db:migrate && pnpm --filter @dinama/api start'
+    environment:
+      NODE_ENV: production
+      APP_ENV: production
+      TRUST_PROXY: 'true'
+      DATABASE_URL: mysql://dinama:${MYSQL_PASSWORD}@mysql:3306/dinama
+      REDIS_URL: redis://redis:6379
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:?Defina SECRET_ENCRYPTION_KEY (openssl rand -hex 32)}
+      APP_BASE_URL: https://${DOMAIN:?Defina DOMAIN}
+      DINAMA_API_URL: ${DINAMA_API_URL:?Defina DINAMA_API_URL (la URL real de Dinama)}
+      SMTP_HOST: ${SMTP_HOST:?Defina SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      MAIL_FROM: ${MAIL_FROM:?Defina MAIL_FROM}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Defina SUPPORT_EMAIL}
+      BCV_API_URL: ${BCV_API_URL:-https://ve.dolarapi.com/v1/dolares/oficial}
+      UPLOAD_DIR: /data/uploads
+      TZ: UTC
+    volumes:
+      - uploads_data:/data/uploads
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  # Caddy: HTTPS automático, sirve la web y reenvía /api, /health y /webhooks a la API.
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Defina DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  mysql_data:
+  redis_data:
+  uploads_data:
+  caddy_data:
+  caddy_config:

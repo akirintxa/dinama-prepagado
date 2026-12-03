@@ -1,0 +1,11 @@
+# Producción: compila la web y la sirve con Caddy (HTTPS automático) como proxy de la API.
+FROM node:22-slim AS build
+ENV CI=true
+WORKDIR /app
+RUN corepack enable
+COPY . .
+RUN pnpm install --frozen-lockfile && pnpm --filter @dinama/web build
+
+FROM caddy:2-alpine
+COPY --from=build /app/apps/web/dist /srv
+COPY infra/Caddyfile /etc/caddy/Caddyfile

@@ -259,11 +259,13 @@ function Review({
       ? 'No hay mensajes válidos para enviar.'
       : needsAccept && !accept
         ? 'Para confirmar, marca la casilla de aceptación del cobro por segmentos.'
-        : later && when === ''
-          ? 'Elige la fecha y la hora para agendar.'
-          : !cost.sufficient
-            ? 'El saldo no alcanza para este envío.'
-            : undefined;
+        : me?.warnRealDinama && !acceptReal
+          ? 'Marca la casilla de que se enviará a números reales.'
+          : later && when === ''
+            ? 'Elige la fecha y la hora para agendar.'
+            : !cost.sufficient
+              ? 'El saldo no alcanza para este envío.'
+              : undefined;
 
   return (
     <div className="stack">

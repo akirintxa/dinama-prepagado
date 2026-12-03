@@ -21,6 +21,7 @@ import { webhookRoutes } from './routes/webhooks.js';
 export function buildApp(ctx: AppContext): FastifyInstance {
   const app = Fastify({
     logger: process.env.NODE_ENV === 'test' ? false : { redact: ['req.headers.cookie'] },
+    trustProxy: ctx.config.TRUST_PROXY,
   });
   app.register(cookie);
   app.register(multipart, {
