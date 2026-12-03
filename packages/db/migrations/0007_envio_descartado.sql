@@ -1,0 +1,1 @@
+ALTER TABLE `shipments` MODIFY COLUMN `status` enum('validating','ready','rejected','failed','scheduled','processing','sent','suspended','discarded') NOT NULL DEFAULT 'validating';

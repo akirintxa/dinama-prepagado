@@ -58,6 +58,7 @@ export const SHIPMENT_STATUS_LABEL = {
   processing: 'En proceso',
   sent: 'Despachado',
   suspended: 'Cancelado',
+  discarded: 'Descartado',
 } as const;
 
 export const SHIPMENT_STATUS_TONE = {
@@ -69,6 +70,7 @@ export const SHIPMENT_STATUS_TONE = {
   processing: 'warn',
   sent: 'ok',
   suspended: 'mut',
+  discarded: 'mut',
 } as const;
 
 export const INVALID_REASON_LABEL: Record<string, string> = {

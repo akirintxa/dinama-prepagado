@@ -5,7 +5,7 @@ import { decryptSecret } from '../crypto.js';
 import { MAX_BLOCK_MESSAGES, sendBatch, splitBlocks } from './dinamaClient.js';
 import type { OutgoingMessage } from './dinamaContract.js';
 import { audit } from './audit.js';
-import { refundSegmentsTx } from './shipmentBilling.js';
+import { expireStaleShipments, refundSegmentsTx } from './shipmentBilling.js';
 
 type ShipmentRow = typeof shipments.$inferSelect;
 
@@ -51,6 +51,7 @@ export const messageIdOf = (shipmentId: number, rowNumber: number) =>
  * El cambio de estado es atómico, así dos pasadas simultáneas no despachan el mismo envío dos veces.
  */
 export async function runSchedulerTick(ctx: AppContext): Promise<number> {
+  await expireStaleShipments(ctx);
   const due = await ctx.db
     .select({ id: shipments.id })
     .from(shipments)

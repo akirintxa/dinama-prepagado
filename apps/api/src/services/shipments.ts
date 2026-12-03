@@ -19,7 +19,7 @@ import {
   uploadRows,
   users,
 } from '@dinama/db';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { audit } from './audit.js';
@@ -376,7 +376,7 @@ export async function listShipments(ctx: AppContext, companyId: number) {
     .select({ shipment: shipments, responsible: users.name })
     .from(shipments)
     .innerJoin(users, eq(users.id, shipments.createdBy))
-    .where(eq(shipments.companyId, companyId))
+    .where(and(eq(shipments.companyId, companyId), ne(shipments.status, 'discarded')))
     .orderBy(desc(shipments.createdAt), desc(shipments.id))
     .limit(200);
   const delivery = await deliveryCounts(

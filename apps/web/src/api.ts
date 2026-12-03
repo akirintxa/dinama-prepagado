@@ -171,7 +171,8 @@ export type ShipmentStatus =
   | 'scheduled'
   | 'processing'
   | 'sent'
-  | 'suspended';
+  | 'suspended'
+  | 'discarded';
 
 export interface ShipmentSummary {
   templateType: string;

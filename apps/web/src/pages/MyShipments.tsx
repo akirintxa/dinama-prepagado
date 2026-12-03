@@ -18,6 +18,7 @@ export function MyShipments() {
     (id: number) => post<{ refundedBs: string }>(`/api/shipments/${id}/cancel`),
     [['shipments'], ['balance']],
   );
+  const discard = useAction((id: number) => post(`/api/shipments/${id}/discard`), [['shipments']]);
   const all = list.data ?? [];
   const [tab, setTab] = useTab(['todos', 'agendados', 'errores'] as const);
   const withErrors = (s: ShipmentListRow) => s.status === 'failed' || (s.delivery?.error ?? 0) > 0;
@@ -44,7 +45,7 @@ export function MyShipments() {
           { key: 'errores', label: 'Con errores', count: failed.length },
         ]}
       />
-      <ErrorBox error={list.error ?? cancel.error} />
+      <ErrorBox error={list.error ?? cancel.error ?? discard.error} />
       <OkMsg show={cancel.isSuccess} when={cancel.submittedAt}>
         Envío cancelado. Se devolvió {fmtBs(cancel.data?.refundedBs)} a su saldo.
       </OkMsg>
@@ -107,6 +108,21 @@ export function MyShipments() {
                         }
                       >
                         Cancelar
+                      </button>
+                    )}
+                    {['ready', 'failed', 'rejected'].includes(s.status) && (
+                      <button
+                        className="btn sm"
+                        disabled={discard.isPending}
+                        onClick={() =>
+                          ask({
+                            message: `¿Descartar el envío ${s.externalRef} (${s.fileName})? Desaparece de la lista. No se había cobrado nada.`,
+                            okLabel: 'Descartar',
+                            onYes: () => discard.mutate(s.id),
+                          })
+                        }
+                      >
+                        Descartar
                       </button>
                     )}
                   </td>
