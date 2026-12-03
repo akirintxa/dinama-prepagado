@@ -57,6 +57,15 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
     throw new Error('La validación no terminó');
   }
 
+  /** Espera a que se cumpla una condición (p. ej. algo que se hace en segundo plano, como el correo a soporte). */
+  async function waitFor(check: () => Promise<boolean> | boolean, what: string) {
+    for (let i = 0; i < 100; i++) {
+      if (await check()) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error(`Tiempo agotado esperando: ${what}`);
+  }
+
   it('sube un Excel válido y deja el resumen con costo y saldo resultante', async () => {
     const file = await buildSimple(
       [
@@ -139,6 +148,11 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
     expect(done.status).toBe('rejected');
     expect(done.summary.totalHits).toBe(1);
     expect(await h.ctx.db.select().from(uploadRows)).toHaveLength(0);
+    // El envío pasa a "rechazado" antes de mandar el correo a soporte (va aparte): se espera a que salga.
+    await waitFor(
+      async () => (await h.ctx.db.select().from(rejectedUploads))[0]?.mailSentAt != null,
+      'el correo a soporte',
+    );
     const rej = await h.ctx.db.select().from(rejectedUploads);
     expect(rej).toHaveLength(1);
     expect(rej[0]!.reviewStatus).toBe('pending');
@@ -151,11 +165,21 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
   it('si el correo a soporte falla, el rechazo igual queda registrado', async () => {
     await h.ctx.db.insert(forbiddenPhrases).values({ phrase: 'estafa', normalized: 'estafa' });
     h.mailState.fail = true;
-    const created = (
-      await h.upload(cli, await buildSimple([['0412-1234567', 'una estafa']]))
-    ).json();
-    const done = await waitDone(cli, created.id);
-    expect(done.status).toBe('rejected');
+    // El fallo del correo se registra con logError: se espera a eso para que el intento ya haya terminado.
+    let mailFailed!: () => void;
+    const failed = new Promise<void>((r) => (mailFailed = r));
+    const prevLog = h.ctx.logError;
+    h.ctx.logError = () => mailFailed();
+    try {
+      const created = (
+        await h.upload(cli, await buildSimple([['0412-1234567', 'una estafa']]))
+      ).json();
+      const done = await waitDone(cli, created.id);
+      expect(done.status).toBe('rejected');
+      await failed;
+    } finally {
+      h.ctx.logError = prevLog;
+    }
     const [rej] = await h.ctx.db.select().from(rejectedUploads);
     expect(rej!.mailSentAt).toBeNull();
   });
