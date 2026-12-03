@@ -32,7 +32,7 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 | QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                          | S4 Baja   | Cerrado | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
 | QA-007 | En Lista negra > Agregar se apilan dos barras fijas (Agregar número y Cargar lista) y la carga masiva usa la empresa elegida en la otra tarjeta | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
 | QA-008 | En Lista negra el buscador no encuentra números escritos en formato local (0414…) y un texto sin dígitos lista todo                             | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
-| QA-009 | La migración 0006 (índice único de referencia de recarga) falla sin explicación si ya hay referencias repetidas; quedó la base sin migrar       | S3 Media  | Abierto | PR 109                                                                     | 2026-12-03 |                    |
+| QA-009 | La migración 0006 (índice único de referencia de recarga) falla sin explicación si ya hay referencias repetidas; quedó la base sin migrar       | S3 Media  | Cerrado | PR 109                                                                     | 2026-12-03 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -252,3 +252,13 @@ Probado con la API y el navegador. **Cerrados QA-005, QA-006, QA-007 y QA-008. B
 - OK (PR 110): con 3 de 3 el error al crear un 4.º usuario dice "Es el máximo que admite el portal"; el contador de la pestaña cuenta solo a los activos (3).
 - QA-009: la migración que crea el índice único (`lots_payment_ref_uq`) falló en mi base porque había referencias repetidas (las creadas por QA-005) y el comando solo mostró "Error aplicando migraciones". Para la producción: revisar antes si hay referencias repetidas (`SELECT payment_ref, COUNT(*) FROM lots GROUP BY payment_ref HAVING COUNT(*) > 1`) y decidir cómo resolverlas. La migración debería avisar con un mensaje claro o revisar esto antes.
 - Observación (S4): en la pantalla, buscar solo letras no muestra el error; la lista vuelve a mostrar todo (la API sí responde 400).
+
+## Ronda 2026-12-03 (PR 111: Contenido prohibido, aviso de migración y búsqueda sin dígitos)
+
+Probado con la API y el navegador (administrador Dinama). **QA-009 cerrado. Sin bugs nuevos.**
+
+- OK (QA-009): con dos referencias repetidas la migración se detiene y dice: `referencia "QA-DUP-X": 2 recargas (ids de lote: 901,900)` y cómo corregirlas con `UPDATE lots SET payment_ref = ...`; tras corregir, la migración se aplica.
+- OK: en Lista negra, buscar solo letras muestra "Escribe al menos un dígito para buscar por número".
+- OK: Contenido prohibido: lista con contador de frases activas, buscador, agregar frase (barra apagada hasta escribir; el campo se limpia y sale "Frase agregada."), una repetida en mayúsculas da "Esa frase ya está en la lista", desactivar y activar una frase.
+- OK: un archivo de envío que contiene una frase activa se rechaza completo aunque cambien mayúsculas o tildes ("PROMOCION AEI" y "promoción áéí" contra "Promoción ÁÉÍ"); con la frase desactivada el mismo archivo pasa a "listo".
+- Observaciones (S4): el buscador de frases no ignora tildes (buscar `promocion` no encuentra "Promoción"), aunque la regla de rechazo sí las ignora; una frase con espacios repetidos en medio se guarda tal cual ("Promoción ÁÉÍ"); desactivar no pide confirmación (se puede revertir).
