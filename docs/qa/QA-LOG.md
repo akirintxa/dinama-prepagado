@@ -33,7 +33,7 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 | QA-007 | En Lista negra > Agregar se apilan dos barras fijas (Agregar número y Cargar lista) y la carga masiva usa la empresa elegida en la otra tarjeta                    | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
 | QA-008 | En Lista negra el buscador no encuentra números escritos en formato local (0414…) y un texto sin dígitos lista todo                                                | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
 | QA-009 | La migración 0006 (índice único de referencia de recarga) falla sin explicación si ya hay referencias repetidas; quedó la base sin migrar                          | S3 Media  | Cerrado | PR 109                                                                     | 2026-12-03 |                    |
-| QA-010 | Con la advertencia de Dinama real, "Confirmar y enviar" queda apagado hasta marcar "Entiendo que se enviará a números reales", pero la barra no dice que falta eso | S3 Media  | Abierto | PR 116 (con PR 115)                                                        | 2026-12-03 |                    |
+| QA-010 | Con la advertencia de Dinama real, "Confirmar y enviar" queda apagado hasta marcar "Entiendo que se enviará a números reales", pero la barra no dice que falta eso | S3 Media  | Cerrado | PR 116 (con PR 115)                                                        | 2026-12-03 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -303,3 +303,14 @@ Probado con la API y el navegador. **Bug nuevo: QA-010.**
 - OK: `seed:demo-data` sobre una base nueva deja la tasa de ejemplo y 1 saldo inicial (Bolsa 15.000 SMS, referencia DEMO-0001); una segunda corrida no duplica nada.
 - OK: el compose usa nombres y comandos que existen (`@dinama/sim`, `pnpm seed:demo-data`, `/health`); el README cubre pasos, cuentas, puertos, Dinama real y comandos; `demo/.env.example` existe.
 - No probado: arrancar el compose completo y descargar la imagen, porque el entorno de pruebas no puede llegar a ghcr.io. El workflow "Publicar imagen" todavía no tiene ninguna ejecución: hasta que se corra y el paquete se deje público, `docker compose up` no va a encontrar la imagen.
+
+## Ronda 2026-12-03 (PR 120: aviso de números reales, confirmación al desactivar usuario y configuración de producción)
+
+Probado en el navegador y revisando los archivos de producción (sin Docker de verdad). **QA-010 cerrado. Sin bugs nuevos.**
+
+- OK (QA-010): con Dinama real, la barra dice "Marca la casilla de que se enviará a números reales." y el botón se activa al marcarla.
+- OK: desactivar un usuario abre un diálogo ("¿Desactivar a …? No podrá entrar al portal hasta que lo actives de nuevo; su historial se conserva."); Cancelar lo deja activo y no sale ningún cuadro nativo del navegador.
+- OK (producción, revisión de archivos): el compose de producción es válido (`docker compose config` con un `.env.prod` de prueba), exige las variables obligatorias (dominio, claves, SMTP, correo de soporte, URL de Dinama), usa `APP_ENV=production` y `TRUST_PROXY`, y la cookie de sesión sale `Secure` cuando la URL es https; la web se compila bien (`pnpm --filter @dinama/web build`); la guía `docs/deploy/produccion.md` cubre dominio, servidor, instalación, primer administrador, webhook, respaldos y actualización; `.env.prod.example` existe y el comando `admin:create` existe y funciona.
+- OK: `admin:create` pide al menos 10 caracteres de contraseña y avisa si el correo ya existe.
+- No probado: levantar el compose de producción, el certificado de Caddy, el respaldo y la restauración, y el correo por SMTP con autenticación, porque el entorno de pruebas no tiene Docker de verdad ni internet.
+- Observación (S4): `admin:create` acepta un correo inválido (por ejemplo `no-es-correo`) y crea el administrador, que luego no podría recibir correos de recuperación.
