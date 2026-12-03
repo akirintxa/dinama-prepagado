@@ -66,7 +66,7 @@ export function UserManager({
         value={view}
         onChange={setView}
         tabs={[
-          { key: 'lista', label: 'Usuarios', count: rows.length },
+          { key: 'lista', label: 'Usuarios', count: rows.filter((u) => u.active).length },
           { key: 'nuevo', label: 'Agregar usuario' },
         ]}
       />

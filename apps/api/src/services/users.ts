@@ -79,8 +79,12 @@ async function assertSeat(ctx: AppContext, companyId: number): Promise<void> {
   const [company] = await ctx.db.select().from(companies).where(eq(companies.id, companyId));
   if (!company) throw notFound('Empresa no encontrada');
   if ((await activeUserCount(ctx, companyId)) >= company.maxUsers) {
+    const hint =
+      company.maxUsers >= 3
+        ? 'Es el máximo que admite el portal.'
+        : 'Solo el admin Dinama puede aumentarlo (hasta 3).';
     throw conflict(
-      `La empresa alcanzó su máximo de ${company.maxUsers} usuarios activos. Solo el admin Dinama puede aumentarlo (hasta 3).`,
+      `La empresa alcanzó su máximo de ${company.maxUsers} usuarios activos. ${hint}`,
       'max_users_reached',
     );
   }
