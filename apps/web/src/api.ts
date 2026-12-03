@@ -292,3 +292,10 @@ export interface OptoutSyncResult {
   skipped: number;
   truncated?: boolean;
 }
+
+export interface ForbiddenPhrase {
+  id: number;
+  phrase: string;
+  active: boolean;
+  createdAt: string;
+}
