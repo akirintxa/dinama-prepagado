@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { get, post, type ShipmentListRow } from '../api';
 import { fmtBs, fmtDateTime, fmtInt, SHIPMENT_STATUS_LABEL, SHIPMENT_STATUS_TONE } from '../format';
 import { Link } from 'react-router-dom';
-import { ErrorBox, OkMsg, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
+import { ErrorBox, OkMsg, PageHead, Pill, Tabs, useAction, useConfirm, useTab } from '../ui';
 
 export function MyShipments() {
   const list = useQuery({
@@ -24,6 +24,7 @@ export function MyShipments() {
   const scheduled = all.filter((s) => s.status === 'scheduled');
   const failed = all.filter(withErrors);
   const rows = tab === 'agendados' ? scheduled : tab === 'errores' ? failed : all;
+  const [ask, dialog] = useConfirm();
   return (
     <>
       <PageHead
@@ -97,14 +98,13 @@ export function MyShipments() {
                       <button
                         className="btn sm dng"
                         disabled={cancel.isPending}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `¿Cancelar el envío ${s.externalRef}? Se devuelve su costo al saldo.`,
-                            )
-                          )
-                            cancel.mutate(s.id);
-                        }}
+                        onClick={() =>
+                          ask({
+                            message: `¿Cancelar el envío ${s.externalRef}? Se devuelve su costo al saldo.`,
+                            okLabel: 'Cancelar envío',
+                            onYes: () => cancel.mutate(s.id),
+                          })
+                        }
                       >
                         Cancelar
                       </button>
@@ -123,6 +123,7 @@ export function MyShipments() {
           </table>
         </div>
       </section>
+      {dialog}
     </>
   );
 }

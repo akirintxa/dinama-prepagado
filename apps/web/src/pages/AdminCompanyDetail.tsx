@@ -15,6 +15,7 @@ import {
   Switch,
   Tabs,
   useAction,
+  useConfirm,
   useTab,
 } from '../ui';
 import { UserManager } from './UserManager';
@@ -65,6 +66,7 @@ export function AdminCompanyDetail() {
     [['company', id], ['companies']],
   );
   const nav = useNavigate();
+  const [ask, dialog] = useConfirm();
   const remove = useAction(
     () => del(`/api/admin/companies/${id}`),
     [['companies']],
@@ -74,13 +76,13 @@ export function AdminCompanyDetail() {
     setForm({ ...form, [k]: k === 'maxUsers' ? Number(e.target.value) : e.target.value });
   if (!c) return <ErrorBox error={detail.error} />;
   const askToggle = (next: boolean) => {
-    if (
-      next ||
-      window.confirm(
-        `¿Desactivar "${c.name}"? No podrá enviar mensajes hasta que la actives de nuevo. Su saldo, usuarios e historial se conservan.`,
-      )
-    )
-      toggle.mutate(undefined);
+    if (next) toggle.mutate(undefined);
+    else
+      ask({
+        message: `¿Desactivar "${c.name}"? No podrá enviar mensajes hasta que la actives de nuevo. Su saldo, usuarios e historial se conservan.`,
+        okLabel: 'Desactivar',
+        onYes: () => toggle.mutate(undefined),
+      });
   };
   return (
     <>
@@ -293,20 +295,20 @@ export function AdminCompanyDetail() {
               type="button"
               className="btn dng"
               disabled={remove.isPending}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `¿Borrar "${c.name}" y sus usuarios? Solo se puede si no tiene recargas ni movimientos.`,
-                  )
-                )
-                  remove.mutate(undefined);
-              }}
+              onClick={() =>
+                ask({
+                  message: `¿Borrar "${c.name}" y sus usuarios? Solo se puede si no tiene recargas ni movimientos.`,
+                  okLabel: 'Borrar',
+                  onYes: () => remove.mutate(undefined),
+                })
+              }
             >
               Borrar…
             </button>
           </div>
         </div>
       )}
+      {dialog}
     </>
   );
 }

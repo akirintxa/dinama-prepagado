@@ -295,3 +295,57 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('');
+
+/**
+ * Confirmación propia en lugar de `window.confirm`, que no aparece en algunos navegadores (p. ej. el integrado).
+ * Uso: `const [ask, dialog] = useConfirm();` … `ask({ message, okLabel, onYes })` … y `{dialog}` en el JSX.
+ */
+export function useConfirm() {
+  const [req, setReq] = useState<{
+    message: string;
+    okLabel: string;
+    onYes: () => void;
+  } | null>(null);
+  const ask = (r: { message: string; okLabel?: string; onYes: () => void }) =>
+    setReq({ message: r.message, okLabel: r.okLabel ?? 'Confirmar', onYes: r.onYes });
+  const close = () => setReq(null);
+  useEffect(() => {
+    if (!req) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setReq(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [req]);
+  const dialog = req
+    ? createPortal(
+        <div className="modal-back" onClick={close}>
+          <div
+            className="modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Confirmar acción"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p>{req.message}</p>
+            <div className="row">
+              <button type="button" className="btn ghost" onClick={close} autoFocus>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn dng"
+                onClick={() => {
+                  const yes = req.onYes;
+                  close();
+                  yes();
+                }}
+              >
+                {req.okLabel}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )
+    : null;
+  return [ask, dialog] as const;
+}

@@ -11,7 +11,18 @@ import {
   type Tariffs,
 } from '../api';
 import { decInput, decText, fmtBs, fmtDate, fmtInt, fmtUsd, OPERATOR_LABEL } from '../format';
-import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
+import {
+  ActionBar,
+  ErrorBox,
+  Field,
+  OkMsg,
+  PageHead,
+  Pill,
+  Tabs,
+  useAction,
+  useConfirm,
+  useTab,
+} from '../ui';
 
 const OPS = ['digitel', 'movistar', 'movilnet'] as const;
 
@@ -155,7 +166,7 @@ function TariffsCard() {
   const add = useAction(
     () => post('/api/admin/tariffs', { ...form, rateBs: decText(form.rateBs) }),
     [['tariffs'], ['operator-cost'], ['products']],
-    () => setForm({ ...form, rateBs: '' }),
+    () => setForm({ ...form, rateBs: '', validFrom: '' }),
   );
   const t = tariffs.data;
   return (
@@ -301,6 +312,7 @@ function ProductsCard() {
     reset,
   );
   const remove = useAction((id: number) => del(`/api/admin/products/${id}`), [['products']]);
+  const [ask, dialog] = useConfirm();
   return (
     <section className="card stack">
       <h2>Productos (bolsas de monto fijo)</h2>
@@ -344,21 +356,21 @@ function ProductsCard() {
                   </button>
                   <button
                     className="btn sm dng"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `¿Borrar "${p.name}"? Solo se retira de las recargas nuevas.`,
-                        )
-                      )
-                        remove.mutate(p.id, {
-                          onSuccess: () => {
-                            if (form.id === p.id) {
-                              reset();
-                              save.reset();
-                            }
-                          },
-                        });
-                    }}
+                    onClick={() =>
+                      ask({
+                        message: `¿Borrar "${p.name}"? Solo se retira de las recargas nuevas.`,
+                        okLabel: 'Borrar',
+                        onYes: () =>
+                          remove.mutate(p.id, {
+                            onSuccess: () => {
+                              if (form.id === p.id) {
+                                reset();
+                                save.reset();
+                              }
+                            },
+                          }),
+                      })
+                    }
                   >
                     Borrar
                   </button>
@@ -418,6 +430,7 @@ function ProductsCard() {
         pending={save.isPending}
         onCancel={reset}
       />
+      {dialog}
     </section>
   );
 }

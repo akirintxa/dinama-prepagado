@@ -1412,3 +1412,29 @@ a.btn {
   display: inline-block;
   text-decoration: none;
 }
+
+/* Confirmación (useConfirm) */
+.modal-back {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.modal p {
+  margin: 0 0 16px;
+}
+.modal .row {
+  justify-content: flex-end;
+}
