@@ -1485,3 +1485,13 @@ a.btn {
   top: 0;
   z-index: 50;
 }
+
+/* Tarjetas de cifras: el monto nunca se parte en dos líneas; si es muy grande, la letra se ajusta al ancho de la tarjeta. */
+.kpi {
+  container-type: inline-size;
+}
+.kpi .v {
+  white-space: nowrap;
+  font-size: clamp(14px, 10.5cqi, 28px);
+  line-height: 1.25;
+}
