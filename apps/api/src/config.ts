@@ -13,6 +13,19 @@ const schema = z.object({
     .regex(/^[0-9a-fA-F]{64}$/, 'SECRET_ENCRYPTION_KEY debe tener 64 caracteres hexadecimales'),
   SMTP_HOST: z.string().default('127.0.0.1'),
   SMTP_PORT: z.coerce.number().default(1025),
+  /** Usuario y clave del correo saliente (vacíos en desarrollo con Mailpit). */
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  /** `true` para TLS directo (puerto 465); con `false` y puerto 587 se usa STARTTLS si el servidor lo ofrece. */
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** `true` cuando la API está detrás de un proxy (Caddy): toma la IP real del cliente del encabezado X-Forwarded-For. */
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   MAIL_FROM: z.string().default('Dinama Prepago <no-responder@dinama.local>'),
   SUPPORT_EMAIL: z.string().default('pmtester2022@gmail.com'),
   BCV_API_URL: z.string().default('https://ve.dolarapi.com/v1/dolares/oficial'),
