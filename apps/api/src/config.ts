@@ -4,6 +4,8 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().default('redis://127.0.0.1:6379'),
   PORT: z.coerce.number().default(3000),
+  /** `production` oculta la advertencia de "Dinama real"; en cualquier otro ambiente se muestra si no se usa el simulador. */
+  APP_ENV: z.enum(['dev', 'production']).default('dev'),
   APP_BASE_URL: z.string().default('http://localhost:5173'),
   /** Llave AES-256-GCM (64 caracteres hex) para cifrar las API keys de Dinama. */
   SECRET_ENCRYPTION_KEY: z

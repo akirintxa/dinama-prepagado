@@ -12,6 +12,16 @@ import { issueToken, notifyPasswordChanged, setPasswordWithToken } from '../serv
 export const SESSION_COOKIE = 'sid';
 const MAX_FAILED_ATTEMPTS = 3;
 
+/** El simulador corre en la misma máquina (localhost) o en el contenedor `dinama-sim`. */
+export function isLocalDinama(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return ['localhost', '127.0.0.1', '::1', '[::1]', 'dinama-sim'].includes(host);
+  } catch {
+    return false;
+  }
+}
+
 export const authRoutes =
   (ctx: AppContext): FastifyPluginAsync =>
   async (app) => {
@@ -90,7 +100,17 @@ export const authRoutes =
         const [c] = await ctx.db.select().from(companies).where(eq(companies.id, user.companyId));
         if (c) company = { id: c.id, name: c.name, active: c.active, maxUsers: c.maxUsers };
       }
-      return { id: user.id, email: user.email, name: user.name, role: user.role, company };
+      // Advertencia de ambiente: fuera de producción, si Dinama no es el simulador local, los envíos son reales.
+      const warnRealDinama =
+        ctx.config.APP_ENV !== 'production' && !isLocalDinama(ctx.config.DINAMA_API_URL);
+      return {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        company,
+        warnRealDinama,
+      };
     });
 
     // Siempre responde igual para no revelar qué correos existen.

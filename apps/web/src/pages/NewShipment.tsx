@@ -218,8 +218,10 @@ function Review({
   inactive: boolean;
   onReset: () => void;
 }) {
+  const { data: me } = useMe();
   const [includeDup, setIncludeDup] = useState(false);
   const [accept, setAccept] = useState(false);
+  const [acceptReal, setAcceptReal] = useState(false);
   const [later, setLater] = useState(false);
   const [when, setWhen] = useState('');
   const balance = useQuery({ queryKey: ['balance'], queryFn: () => get<Balance>('/api/balance') });
@@ -240,6 +242,7 @@ function Review({
     !inactive &&
     sum.valid + (includeDup ? sum.duplicates : 0) > 0 &&
     (!needsAccept || accept) &&
+    (!me?.warnRealDinama || acceptReal) &&
     (!later || when !== '') &&
     cost.sufficient;
   // Qué falta para habilitar el botón, para decírselo al usuario en la barra de acciones.
@@ -323,6 +326,20 @@ function Review({
               especiales (se envían en Unicode, 70 caracteres por segmento) y se cobra por segmento.
             </span>
           </label>
+        )}
+        {me?.warnRealDinama && (
+          <div className="warn-box">
+            <b>Ambiente conectado a Dinama real.</b> Si confirmas, los mensajes se envían a los
+            teléfonos del archivo y se cobran.
+            <label className="chk">
+              <input
+                type="checkbox"
+                checked={acceptReal}
+                onChange={(e) => setAcceptReal(e.target.checked)}
+              />{' '}
+              Entiendo que se enviará a números reales.
+            </label>
+          </div>
         )}
         <div className="stack">
           <label className="chk">

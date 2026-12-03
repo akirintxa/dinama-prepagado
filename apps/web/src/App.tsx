@@ -68,6 +68,11 @@ function Shell({ me }: { me: Me }) {
       </aside>
       <ActionSlot.Provider value={slot}>
         <main className="main">
+          {me.warnRealDinama && (
+            <div className="env-band" role="alert">
+              Estás conectado a Dinama REAL: los envíos llegan a teléfonos reales y se cobran.
+            </div>
+          )}
           <div className="content">
             <Outlet />
           </div>

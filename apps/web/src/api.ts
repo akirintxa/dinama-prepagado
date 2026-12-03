@@ -47,6 +47,8 @@ export interface Me {
   name: string;
   role: Role;
   company: { id: number; name: string; active: boolean; maxUsers: number } | null;
+  /** Fuera de producción y apuntando a Dinama real (no al simulador): los envíos son de verdad. */
+  warnRealDinama?: boolean;
 }
 
 export interface Balance {

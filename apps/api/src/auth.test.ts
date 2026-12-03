@@ -154,6 +154,27 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticación (T26-T28, T30)', () =
     expect((await h.login('admin@dinama.test', 'Nueva-Clave-456')).res.statusCode).toBe(200);
   });
 
+  it('avisa cuando el ambiente apunta a Dinama real y no es producción', async () => {
+    const { cookie } = await h.login('admin@dinama.test');
+    const me = async () => (await h.request(cookie, 'GET', '/api/auth/me')).json().warnRealDinama;
+    const { config } = h.ctx;
+    const saved = { url: config.DINAMA_API_URL, env: config.APP_ENV };
+    try {
+      config.APP_ENV = 'dev';
+      config.DINAMA_API_URL = 'http://127.0.0.1:4010';
+      expect(await me()).toBe(false);
+      config.DINAMA_API_URL = 'http://dinama-sim:4010';
+      expect(await me()).toBe(false);
+      config.DINAMA_API_URL = 'https://api.dinama.com';
+      expect(await me()).toBe(true);
+      config.APP_ENV = 'production';
+      expect(await me()).toBe(false);
+    } finally {
+      config.DINAMA_API_URL = saved.url;
+      config.APP_ENV = saved.env;
+    }
+  });
+
   it('un usuario desactivado no puede entrar ni usar su sesión', async () => {
     const { cookie } = await h.login('admin@dinama.test');
     await h.ctx.db.update(users).set({ active: false }).where(eq(users.email, 'admin@dinama.test'));
