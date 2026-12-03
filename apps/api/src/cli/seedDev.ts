@@ -1,7 +1,7 @@
 import { companies, products, users, operatorRates } from '@dinama/db';
 import { eq } from 'drizzle-orm';
 import { createContext } from '../bootstrap.js';
-import { encryptSecret } from '../crypto.js';
+import { decryptSecret, encryptSecret } from '../crypto.js';
 import { hashPassword } from '../password.js';
 import { today } from '../services/bcv.js';
 
@@ -50,14 +50,26 @@ try {
     });
     [company] = await ctx.db.select().from(companies).where(eq(companies.id, res.insertId));
   } else {
-    // Se vuelven a guardar la API key y el token del webhook de demostración (la llave de cifrado pudo cambiar).
-    await ctx.db
-      .update(companies)
-      .set({
-        apiKeyEnc: encryptSecret('api-key-de-demostracion', ctx.config.SECRET_ENCRYPTION_KEY),
-        webhookToken: DEMO_WEBHOOK_TOKEN,
-      })
-      .where(eq(companies.id, company.id));
+    // El token del webhook de demostración es fijo. La API key y el SID NO se pisan: la persona puede haber
+    // cargado los reales de Dinama. Solo se restablecen con SEED_RESET_COMPANY=1, o si la API key guardada ya
+    // no se puede descifrar (la llave de cifrado cambió).
+    const set: Partial<typeof companies.$inferInsert> = { webhookToken: DEMO_WEBHOOK_TOKEN };
+    let unreadable = false;
+    try {
+      decryptSecret(company.apiKeyEnc ?? '', ctx.config.SECRET_ENCRYPTION_KEY);
+    } catch {
+      unreadable = true;
+    }
+    if (process.env.SEED_RESET_COMPANY === '1' || unreadable) {
+      set.apiKeyEnc = encryptSecret('api-key-de-demostracion', ctx.config.SECRET_ENCRYPTION_KEY);
+      set.serviceSid = 'SID-DEMO-001';
+      console.log(
+        unreadable
+          ? 'Empresa Demo: la API key guardada no se pudo leer; se restableció la de demostración.'
+          : 'Empresa Demo: API key y SID restablecidos (SEED_RESET_COMPANY=1).',
+      );
+    }
+    await ctx.db.update(companies).set(set).where(eq(companies.id, company.id));
   }
   await upsertUser('cliente.admin@empresa.demo', 'Ana Admin (demo)', 'company_admin', company!.id);
   await upsertUser(
