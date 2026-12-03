@@ -28,10 +28,11 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 | QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte                 | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
 | QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye          | S3 Media  | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
 | QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                                | S4 Baja   | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
-| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")           | S2 Alta   | Abierto | PR 103                                                                     | 2026-12-02 |                    |
-| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                          | S4 Baja   | Abierto | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
-| QA-007 | En Lista negra > Agregar se apilan dos barras fijas (Agregar número y Cargar lista) y la carga masiva usa la empresa elegida en la otra tarjeta | S3 Media  | Abierto | PR 104                                                                     | 2026-12-02 |                    |
-| QA-008 | En Lista negra el buscador no encuentra números escritos en formato local (0414…) y un texto sin dígitos lista todo                             | S3 Media  | Abierto | PR 104                                                                     | 2026-12-02 |                    |
+| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")           | S2 Alta   | Cerrado | PR 103                                                                     | 2026-12-02 |                    |
+| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                          | S4 Baja   | Cerrado | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
+| QA-007 | En Lista negra > Agregar se apilan dos barras fijas (Agregar número y Cargar lista) y la carga masiva usa la empresa elegida en la otra tarjeta | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
+| QA-008 | En Lista negra el buscador no encuentra números escritos en formato local (0414…) y un texto sin dígitos lista todo                             | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
+| QA-009 | La migración 0006 (índice único de referencia de recarga) falla sin explicación si ya hay referencias repetidas; quedó la base sin migrar       | S3 Media  | Abierto | PR 109                                                                     | 2026-12-03 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -239,3 +240,15 @@ Probado con la API y el navegador (administrador Dinama). **Bugs nuevos: QA-007 
 - QA-007: la pestaña Agregar muestra dos barras fijas una sobre otra, cada una con su Cancelar. La carga masiva no tiene selector de empresa propio: usa el de la tarjeta de arriba ("Agregar un número"), y no se entiende a qué empresa se aplica.
 - QA-008: buscar `0414123` da 0 resultados y `4141230010` da 1; solo funciona con el número tal como se guarda (58414…). Buscar `abc` devuelve toda la lista.
 - Observación (S4): al elegir empresa en Agregar el botón "Agregar número" se activa aunque el teléfono esté vacío (el error lo da el servidor).
+
+## Ronda 2026-12-03 (PRs 109 y 110: reverificación de QA-005 a QA-008 y pulido de Usuarios)
+
+Probado con la API y el navegador. **Cerrados QA-005, QA-006, QA-007 y QA-008. Bug nuevo: QA-009.**
+
+- OK (QA-005): 10 peticiones a la vez con la misma referencia, tres rondas: siempre queda 1 recarga y las demás dan 409 "Ya existe una recarga con la referencia X"; no hay errores 500.
+- OK (QA-006): al guardar la clave API el campo se vacía, la barra queda apagada, sale "Cambios guardados." y ya no aparece "Tienes cambios sin guardar".
+- OK (QA-007): Lista negra tiene pestañas Bloqueados, Agregar, Carga inicial y Sincronizar; cada una con una sola barra y su propio selector de empresa; "Cargar lista" solo se activa con texto y empresa.
+- OK (QA-008): buscar `0414123`, `+58414123` y `58414123` da los mismos resultados; la API responde 400 "Escribe al menos un dígito para buscar" con solo letras.
+- OK (PR 110): con 3 de 3 el error al crear un 4.º usuario dice "Es el máximo que admite el portal"; el contador de la pestaña cuenta solo a los activos (3).
+- QA-009: la migración que crea el índice único (`lots_payment_ref_uq`) falló en mi base porque había referencias repetidas (las creadas por QA-005) y el comando solo mostró "Error aplicando migraciones". Para la producción: revisar antes si hay referencias repetidas (`SELECT payment_ref, COUNT(*) FROM lots GROUP BY payment_ref HAVING COUNT(*) > 1`) y decidir cómo resolverlas. La migración debería avisar con un mensaje claro o revisar esto antes.
+- Observación (S4): en la pantalla, buscar solo letras no muestra el error; la lista vuelve a mostrar todo (la API sí responde 400).
