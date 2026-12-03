@@ -12,7 +12,7 @@ Esta carpeta levanta el portal completo (Cliente y Administrador Dinama) con dat
 ## Paso a paso
 
 1. Abre Docker Desktop y espera a que diga que está en ejecución.
-2. Consigue esta carpeta (`demo`). Puedes descargar el repositorio como ZIP desde
+2. Consigue esta carpeta (`demo`). Puedes descargar el repositorio como ZIP (no necesitas Git) desde
    https://github.com/akirintxa/dinama-prepagado (botón **Code → Download ZIP**) o clonarlo con `git clone`.
 3. Abre una terminal (en Windows, PowerShell) dentro de la carpeta `demo`.
 4. Ejecuta:
@@ -76,7 +76,7 @@ Tu API key se guarda cifrada en tu base de datos local y no sale de tu computado
 
 ## Problemas frecuentes
 
-- **El puerto 5173 está ocupado**: copia `.env.example` a `.env` y cambia `WEB_PORT` (por ejemplo `5174`).
+- **"port is already allocated" (puerto ocupado)**: otro programa usa el 5173 (portal) o el 8025 (correos). Si es un contenedor de Docker, búscalo con `docker ps` y apágalo con `docker stop <nombre>`. Si prefieres no apagar nada, copia `.env.example` a `.env` y cambia `WEB_PORT` y `MAILPIT_WEB_PORT` (por ejemplo `5174` y `8026`); luego ejecuta `docker compose up -d` otra vez y abre el puerto nuevo.
 - **La página no abre al minuto**: la primera vez la base de datos tarda en prepararse. Revisa `docker compose ps` (el `api` debe decir _healthy_).
 - **"La tasa BCV no está disponible"**: sin internet, el portal usa una tasa de ejemplo. El administrador puede cargarla a mano.
 - **Mac con chip M1/M2/M3**: funciona; la imagen es compatible con ARM.
