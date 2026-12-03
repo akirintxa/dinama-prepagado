@@ -216,6 +216,41 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
     );
   });
 
+  it('el admin revisa los archivos rechazados y cambia su estado (RF-44, 46)', async () => {
+    await h.request(admin, 'POST', '/api/admin/forbidden-phrases', { phrase: 'premio' });
+    const created = (
+      await h.upload(cli, await buildSimple([['0412-1234567', 'gana un premio']]))
+    ).json();
+    await waitDone(cli, created.id);
+    const list = (await h.request(admin, 'GET', '/api/admin/rejected-uploads')).json();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ reviewStatus: 'pending', companyId });
+    expect(list[0].rows[0].rowNumber).toBeDefined();
+    const upd = await h.request(admin, 'PATCH', `/api/admin/rejected-uploads/${list[0].id}`, {
+      reviewStatus: 'false_positive',
+    });
+    expect(upd.json().reviewStatus).toBe('false_positive');
+    const pending = (
+      await h.request(admin, 'GET', '/api/admin/rejected-uploads?status=pending')
+    ).json();
+    expect(pending).toHaveLength(0);
+    expect(
+      (
+        await h.request(admin, 'PATCH', '/api/admin/rejected-uploads/99999', {
+          reviewStatus: 'contacted',
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect((await h.request(cli, 'GET', '/api/admin/rejected-uploads')).statusCode).toBe(403);
+    expect(
+      (
+        await h.request(cli, 'PATCH', `/api/admin/rejected-uploads/${list[0].id}`, {
+          reviewStatus: 'confirmed',
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
+
   it('solo el admin Dinama administra las frases prohibidas', async () => {
     expect((await h.request(cli, 'GET', '/api/admin/forbidden-phrases')).statusCode).toBe(403);
     const id = (

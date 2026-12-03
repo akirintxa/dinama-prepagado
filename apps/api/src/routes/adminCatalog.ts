@@ -194,7 +194,7 @@ export const adminCatalogRoutes =
           `No se pudo obtener la tasa: ${result.error}. Cárguela manualmente con un motivo.`,
           'bcv_fetch_failed',
         );
-      return result.row;
+      return { ...result.row, created: result.created };
     });
 
     app.post('/api/admin/bcv', async (req, reply) => {

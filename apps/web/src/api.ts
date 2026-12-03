@@ -299,3 +299,19 @@ export interface ForbiddenPhrase {
   active: boolean;
   createdAt: string;
 }
+
+export type ReviewStatus = 'pending' | 'contacted' | 'false_positive' | 'confirmed';
+
+export interface RejectedUpload {
+  id: number;
+  companyId: number;
+  companyName: string;
+  userName: string;
+  userEmail: string;
+  shipmentId: number | null;
+  fileName: string;
+  rows: Array<{ rowNumber: number; phrases: string[] }>;
+  reviewStatus: ReviewStatus;
+  mailSentAt: string | null;
+  createdAt: string;
+}
