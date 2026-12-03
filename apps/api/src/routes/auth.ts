@@ -7,7 +7,7 @@ import { AppError, badRequest, unauthorized } from '../errors.js';
 import { actorOf, parse, requireUser } from '../http.js';
 import { hashPassword, passwordProblem, verifyPassword } from '../password.js';
 import { audit } from '../services/audit.js';
-import { issueToken, setPasswordWithToken } from '../services/users.js';
+import { issueToken, notifyPasswordChanged, setPasswordWithToken } from '../services/users.js';
 
 export const SESSION_COOKIE = 'sid';
 const MAX_FAILED_ATTEMPTS = 3;
@@ -147,6 +147,7 @@ export const authRoutes =
         entity: 'user',
         entityId: user.id,
       });
+      await notifyPasswordChanged(ctx, user.id, 'change');
       return { ok: true };
     });
   };
