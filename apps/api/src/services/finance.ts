@@ -143,39 +143,49 @@ export async function registerRecharge(
   if (reference === '')
     throw badRequest('La referencia del pago es obligatoria', 'reference_required');
   const preview = await previewRecharge(ctx, input);
-  const lotId = await ctx.db.transaction(async (tx) => {
-    // La referencia de un pago es única: el mismo pago no se puede acreditar dos veces.
-    const [dup] = await tx.select({ id: lots.id }).from(lots).where(eq(lots.paymentRef, reference));
-    if (dup)
-      throw conflict(`Ya existe una recarga con la referencia ${reference}`, 'reference_duplicate');
-    const [res] = await tx.insert(lots).values({
-      companyId: preview.company.id,
-      productId: preview.product.id,
-      productName: preview.product.name,
-      volume: preview.product.volume,
-      priceUsd: preview.product.priceUsd,
-      paymentDate: preview.paymentDate,
-      paymentRef: reference,
-      bcvRate: preview.bcvRate,
-      bcvRateDate: preview.bcvRateDate,
-      amountBs: preview.amountBs,
-      unitPriceBs: preview.unitPriceBs,
-      createdBy: actor.id,
+  const duplicate = () =>
+    conflict(`Ya existe una recarga con la referencia ${reference}`, 'reference_duplicate');
+  const lotId = await ctx.db
+    .transaction(async (tx) => {
+      // La referencia de un pago es única: el mismo pago no se puede acreditar dos veces.
+      const [dup] = await tx
+        .select({ id: lots.id })
+        .from(lots)
+        .where(eq(lots.paymentRef, reference));
+      if (dup) throw duplicate();
+      const [res] = await tx.insert(lots).values({
+        companyId: preview.company.id,
+        productId: preview.product.id,
+        productName: preview.product.name,
+        volume: preview.product.volume,
+        priceUsd: preview.product.priceUsd,
+        paymentDate: preview.paymentDate,
+        paymentRef: reference,
+        bcvRate: preview.bcvRate,
+        bcvRateDate: preview.bcvRateDate,
+        amountBs: preview.amountBs,
+        unitPriceBs: preview.unitPriceBs,
+        createdBy: actor.id,
+      });
+      const id = res.insertId;
+      await tx.insert(ledgerEntries).values({
+        companyId: preview.company.id,
+        lotId: id,
+        type: 'recharge',
+        amountBs: preview.amountBs,
+        userId: actor.id,
+        reason: `Recarga ${preview.product.name} ref. ${reference}`,
+      });
+      await tx
+        .insert(lotBalances)
+        .values({ lotId: id, companyId: preview.company.id, balanceBs: preview.amountBs });
+      return id;
+    })
+    .catch((err: unknown) => {
+      // Dos peticiones simultáneas pasan la revisión de arriba; el índice único decide cuál gana.
+      if (isDuplicateKeyError(err)) throw duplicate();
+      throw err;
     });
-    const id = res.insertId;
-    await tx.insert(ledgerEntries).values({
-      companyId: preview.company.id,
-      lotId: id,
-      type: 'recharge',
-      amountBs: preview.amountBs,
-      userId: actor.id,
-      reason: `Recarga ${preview.product.name} ref. ${reference}`,
-    });
-    await tx
-      .insert(lotBalances)
-      .values({ lotId: id, companyId: preview.company.id, balanceBs: preview.amountBs });
-    return id;
-  });
   await audit(ctx, {
     userId: actor.id,
     ip: actor.ip,
@@ -190,6 +200,19 @@ export async function registerRecharge(
     },
   });
   return { lotId, ...preview };
+}
+
+/** Error 1062 de MySQL (entrada duplicada), directo o dentro de la causa que envuelve el driver. */
+function isDuplicateKeyError(err: unknown): boolean {
+  for (
+    let e = err as { errno?: number; code?: string; cause?: unknown } | undefined, i = 0;
+    e && i < 4;
+    i++
+  ) {
+    if (e.errno === 1062 || e.code === 'ER_DUP_ENTRY') return true;
+    e = e.cause as typeof e;
+  }
+  return false;
 }
 
 export async function listRecharges(ctx: Pick<AppContext, 'db'>, companyId?: number) {

@@ -11,7 +11,7 @@ import {
 import { fmtDateTime, fmtInt } from '../format';
 import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
 
-const TABS = ['lista', 'agregar', 'dinama'] as const;
+const TABS = ['lista', 'agregar', 'carga', 'dinama'] as const;
 const SOURCE_LABEL = {
   dinama_sync: 'Dinama',
   initial_load: 'Carga inicial',
@@ -41,7 +41,7 @@ export function AdminBlacklist() {
     queryFn: () => {
       const q = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
       if (companyId !== '') q.set('companyId', String(companyId));
-      if (search.trim()) q.set('search', search.trim());
+      if (/\d/.test(search)) q.set('search', search.trim());
       if (showRemoved) q.set('includeRemoved', 'true');
       return get<OptoutList>(`/api/admin/optouts?${q}`);
     },
@@ -106,6 +106,7 @@ export function AdminBlacklist() {
         tabs={[
           { key: 'lista', label: 'Bloqueados', count: list.data ? fmtInt(total) : undefined },
           { key: 'agregar', label: 'Agregar' },
+          { key: 'carga', label: 'Carga inicial' },
           { key: 'dinama', label: 'Sincronizar con Dinama' },
         ]}
         value={tab}
@@ -248,16 +249,22 @@ export function AdminBlacklist() {
               okLabel="Agregar número"
               dirty={Boolean(phone)}
               pending={add.isPending}
-              okDisabled={needCompany}
+              okDisabled={needCompany || !phone.trim()}
               onCancel={() => setPhone('')}
             />
           </section>
+        </>
+      )}
+
+      {tab === 'carga' && (
+        <>
           <section className="card stack">
             <h2>Carga inicial</h2>
             <p className="muted">
               Pegue los números que ya estaban dados de baja, uno por línea (también se aceptan
               separados por coma). Los que ya estén en la lista no se repiten.
             </p>
+            <div className="form">{picker}</div>
             <form
               id="optout-bulk"
               className="stack"
@@ -295,7 +302,7 @@ export function AdminBlacklist() {
               okLabel="Cargar lista"
               dirty={Boolean(bulk)}
               pending={load.isPending}
-              okDisabled={needCompany}
+              okDisabled={needCompany || !bulk.trim()}
               onCancel={() => setBulk('')}
             />
           </section>

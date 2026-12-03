@@ -47,7 +47,14 @@ export const adminOptoutRoutes =
       const q = parse(listQuery, req.query);
       const filters = [];
       if (q.companyId !== undefined) filters.push(eq(optoutNumbers.companyId, q.companyId));
-      if (q.search) filters.push(like(optoutNumbers.phone, `%${q.search.replace(/\D/g, '')}%`));
+      if (q.search) {
+        // Los números se guardan como 58414…; quien busca puede escribir 0414… o solo parte del número.
+        let digits = q.search.replace(/\D/g, '');
+        if (digits === '')
+          throw badRequest('Escribe al menos un dígito para buscar', 'invalid_search');
+        if (digits.startsWith('0')) digits = `58${digits.slice(1)}`;
+        filters.push(like(optoutNumbers.phone, `%${digits}%`));
+      }
       if (q.includeRemoved !== 'true') filters.push(isNull(optoutNumbers.removedAt));
       const where = filters.length > 0 ? and(...filters) : undefined;
       const [{ total }] = (await ctx.db

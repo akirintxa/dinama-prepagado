@@ -156,7 +156,10 @@ export const lots = mysqlTable(
     createdBy: fk('created_by').references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('lots_company_idx').on(t.companyId, t.createdAt)],
+  (t) => [
+    index('lots_company_idx').on(t.companyId, t.createdAt),
+    uniqueIndex('lots_payment_ref_uq').on(t.paymentRef),
+  ],
 );
 
 /** Libro de saldo: solo inserción (triggers y migración 0002). El saldo es la suma de los asientos (RF-11). */
