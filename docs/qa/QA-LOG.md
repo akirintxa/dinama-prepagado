@@ -314,3 +314,9 @@ Probado en el navegador y revisando los archivos de producción (sin Docker de v
 - OK: `admin:create` pide al menos 10 caracteres de contraseña y avisa si el correo ya existe.
 - No probado: levantar el compose de producción, el certificado de Caddy, el respaldo y la restauración, y el correo por SMTP con autenticación, porque el entorno de pruebas no tiene Docker de verdad ni internet.
 - Observación (S4): `admin:create` acepta un correo inválido (por ejemplo `no-es-correo`) y crea el administrador, que luego no podría recibir correos de recuperación.
+
+## Ronda 2026-12-03 (PR 122: cifras de las tarjetas en una sola línea)
+
+Probado en el navegador con saldos de seis cifras (Bs 814.278,00) en Inicio, ficha de empresa y Nuevo envío (paso 2), con anchos de 1360, 1024, 768 y 390 píxeles. **Sin bugs nuevos.**
+
+- OK: en los cuatro anchos y en las tres pantallas ninguna cifra se parte en dos líneas ni se sale de su tarjeta, y no aparece barra de desplazamiento horizontal; en los anchos medios la letra se reduce un poco (de 22 a 20 puntos) y en el celular las tarjetas se apilan con la cifra grande.
