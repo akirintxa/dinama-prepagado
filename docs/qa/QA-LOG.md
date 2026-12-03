@@ -262,3 +262,22 @@ Probado con la API y el navegador (administrador Dinama). **QA-009 cerrado. Sin 
 - OK: Contenido prohibido: lista con contador de frases activas, buscador, agregar frase (barra apagada hasta escribir; el campo se limpia y sale "Frase agregada."), una repetida en mayúsculas da "Esa frase ya está en la lista", desactivar y activar una frase.
 - OK: un archivo de envío que contiene una frase activa se rechaza completo aunque cambien mayúsculas o tildes ("PROMOCION AEI" y "promoción áéí" contra "Promoción ÁÉÍ"); con la frase desactivada el mismo archivo pasa a "listo".
 - Observaciones (S4): el buscador de frases no ignora tildes (buscar `promocion` no encuentra "Promoción"), aunque la regla de rechazo sí las ignora; una frase con espacios repetidos en medio se guarda tal cual ("Promoción ÁÉÍ"); desactivar no pide confirmación (se puede revertir).
+
+## Ronda 2026-12-03 (PRs 115 y 113: aviso de segmentos, qué falta para confirmar, Archivos rechazados y ajustes de Tasa)
+
+Probado en el navegador y con la API. **Sin bugs nuevos.**
+
+### PR 115: Nuevo envío
+
+- OK: con un archivo que requiere aceptar el cobro por segmentos, la caja se ve destacada con "Requerido: acepta el cobro por segmentos" y al marcarla cambia a "Cobro por segmentos aceptado"; al desmarcar vuelve a pedirla.
+- OK: la barra fija dice qué falta, en este orden: aceptar el cobro por segmentos, elegir fecha y hora (al agendar), saldo insuficiente; sin mensaje cuando todo está listo y el botón se activa. Un archivo simple no muestra la caja.
+- OK: un archivo con frase prohibida muestra el rechazo y no cobra nada.
+- Observación (S4): en una empresa que nunca ha recargado el mensaje de saldo insuficiente dice "faltan —" porque aún no hay precio de bolsa.
+
+### PR 113: Archivos rechazados y ajustes de Tasa
+
+- OK: la pantalla Archivos rechazados (menú de admin) lista cada rechazo con fecha, empresa y usuario, archivo, filas con las frases y estado; el filtro por defecto es "Pendiente" y trae Todos, Cliente contactado, Falso positivo y Confirmado.
+- OK: cambiar el estado guarda (PATCH 200); estado inválido da 400, id inexistente 404, y el cliente recibe 403.
+- OK: Tarifas se carga bien y los avisos de confirmación ya usan un diálogo propio (Borrar empresa: diálogo con Cancelar, se cierra con Esc, no sale ningún `window.confirm`).
+- No probado: el aviso de éxito de "Consultar tasa de hoy", porque el entorno de pruebas no tiene salida a internet y la consulta falla con "No se pudo obtener la tasa" (el mensaje de error sí es claro).
+- Observaciones (S4): al cambiar el estado de un archivo rechazado no sale ningún aviso y, con el filtro "Pendiente", la fila desaparece de la lista sin explicación.
