@@ -85,6 +85,11 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticación (T26-T28, T30)', () =
     });
     expect(ok.statusCode).toBe(200);
     expect((await h.login('admin@dinama.test', 'Nueva-Clave-456')).res.statusCode).toBe(200);
+    // aviso de cambio de contraseña (sin la contraseña dentro)
+    expect(h.mails).toHaveLength(2);
+    expect(h.mails[1]!.to).toBe('admin@dinama.test');
+    expect(h.mails[1]!.subject).toContain('contraseña');
+    expect(h.mails[1]!.text).not.toContain('Nueva-Clave-456');
 
     const again = await h.request(null, 'POST', '/api/auth/reset', {
       token,
@@ -132,6 +137,42 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticación (T26-T28, T30)', () =
     expect(ok.statusCode).toBe(200);
     expect((await h.request(b.cookie, 'GET', '/api/auth/me')).statusCode).toBe(401);
     expect((await h.login('admin@dinama.test', 'Nueva-Clave-456')).res.statusCode).toBe(200);
+    expect(h.mails).toHaveLength(1);
+    expect(h.mails[0]!.to).toBe('admin@dinama.test');
+    expect(h.mails[0]!.text).not.toContain('Nueva-Clave-456');
+  });
+
+  it('si el aviso por correo falla, el cambio de contraseña igual se hace', async () => {
+    const a = await h.login('admin@dinama.test');
+    h.mailState.fail = true;
+    const ok = await h.request(a.cookie, 'POST', '/api/auth/password', {
+      current: PASSWORD,
+      next: 'Nueva-Clave-456',
+    });
+    expect(ok.statusCode).toBe(200);
+    h.mailState.fail = false;
+    expect((await h.login('admin@dinama.test', 'Nueva-Clave-456')).res.statusCode).toBe(200);
+  });
+
+  it('avisa cuando el ambiente apunta a Dinama real y no es producción', async () => {
+    const { cookie } = await h.login('admin@dinama.test');
+    const me = async () => (await h.request(cookie, 'GET', '/api/auth/me')).json().warnRealDinama;
+    const { config } = h.ctx;
+    const saved = { url: config.DINAMA_API_URL, env: config.APP_ENV };
+    try {
+      config.APP_ENV = 'dev';
+      config.DINAMA_API_URL = 'http://127.0.0.1:4010';
+      expect(await me()).toBe(false);
+      config.DINAMA_API_URL = 'http://dinama-sim:4010';
+      expect(await me()).toBe(false);
+      config.DINAMA_API_URL = 'https://api.dinama.com';
+      expect(await me()).toBe(true);
+      config.APP_ENV = 'production';
+      expect(await me()).toBe(false);
+    } finally {
+      config.DINAMA_API_URL = saved.url;
+      config.APP_ENV = saved.env;
+    }
   });
 
   it('un usuario desactivado no puede entrar ni usar su sesión', async () => {

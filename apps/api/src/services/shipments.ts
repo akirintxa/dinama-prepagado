@@ -12,6 +12,7 @@ import {
 import {
   companies,
   forbiddenPhrases,
+  ledgerEntries,
   messages,
   optoutNumbers,
   rejectedUploads,
@@ -19,7 +20,7 @@ import {
   uploadRows,
   users,
 } from '@dinama/db';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { audit } from './audit.js';
@@ -376,13 +377,28 @@ export async function listShipments(ctx: AppContext, companyId: number) {
     .select({ shipment: shipments, responsible: users.name })
     .from(shipments)
     .innerJoin(users, eq(users.id, shipments.createdBy))
-    .where(eq(shipments.companyId, companyId))
+    .where(and(eq(shipments.companyId, companyId), ne(shipments.status, 'discarded')))
     .orderBy(desc(shipments.createdAt), desc(shipments.id))
     .limit(200);
   const delivery = await deliveryCounts(
     ctx,
     rows.map((r) => r.shipment.id),
   );
+  // Lo devuelto (cancelación o mensajes con error antes de salir) para mostrar el costo neto.
+  const ids = rows.map((r) => r.shipment.id);
+  const refunds = new Map<number, string>();
+  if (ids.length > 0) {
+    const sums = await ctx.db
+      .select({
+        shipmentId: ledgerEntries.shipmentId,
+        total: sql<string>`COALESCE(SUM(${ledgerEntries.amountBs}), 0)`,
+      })
+      .from(ledgerEntries)
+      .where(and(eq(ledgerEntries.type, 'refund'), inArray(ledgerEntries.shipmentId, ids)))
+      .groupBy(ledgerEntries.shipmentId);
+    for (const r of sums)
+      if (r.shipmentId !== null) refunds.set(r.shipmentId, dec(r.total).toFixed(4));
+  }
   return rows.map((r) => {
     const s = (r.shipment.summary ?? {}) as Partial<ShipmentSummary>;
     return {
@@ -390,6 +406,7 @@ export async function listShipments(ctx: AppContext, companyId: number) {
       summary: undefined,
       counts: { valid: s.valid ?? null, segments: s.totalSegments ?? null },
       delivery: delivery.get(r.shipment.id) ?? null,
+      refundedBs: refunds.get(r.shipment.id) ?? '0.0000',
     };
   });
 }

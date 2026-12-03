@@ -74,6 +74,7 @@ services:
       BCV_API_URL: ${BCV_API_URL:-https://ve.dolarapi.com/v1/dolares/oficial}
       UPLOAD_DIR: /data/uploads
       DINAMA_API_URL: ${DINAMA_API_URL:-http://dinama-sim:4010}
+      APP_ENV: ${APP_ENV:-dev}
       SEED_DEMO: ${SEED_DEMO:-1}
       TZ: UTC
     volumes:

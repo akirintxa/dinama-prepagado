@@ -6,10 +6,12 @@ import {
   lotBalances,
   optoutNumbers,
   rejectedUploads,
+  shipments,
   uploadRows,
 } from '@dinama/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { runSchedulerTick } from './services/dispatch.js';
 import { createHarness, type TestHarness } from './testApp.js';
 
 describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (rebanada B1)', () => {
@@ -251,6 +253,39 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
     ).toBe(403);
   });
 
+  it('el cliente descarta un envío no confirmado: desaparece de la lista y no se puede volver a usar', async () => {
+    const created = (await h.upload(cli, await buildSimple([['0412-1234567', 'Hola']]))).json();
+    expect((await waitDone(cli, created.id)).status).toBe('ready');
+    const res = await h.request(cli, 'POST', `/api/shipments/${created.id}/discard`, {});
+    expect(res.statusCode).toBe(200);
+    expect((await h.request(cli, 'GET', '/api/shipments')).json()).toHaveLength(0);
+    const again = await h.request(cli, 'POST', `/api/shipments/${created.id}/confirm`, {});
+    expect(again.statusCode).toBeGreaterThanOrEqual(400);
+    const twice = await h.request(cli, 'POST', `/api/shipments/${created.id}/discard`, {});
+    expect(twice.statusCode).toBe(409);
+    expect(twice.json().error.code).toBe('cannot_discard');
+    expect((await h.request(cli, 'POST', '/api/shipments/99999/discard', {})).statusCode).toBe(404);
+  });
+
+  it('los envíos sin confirmar se descartan solos pasadas 24 horas', async () => {
+    const created = (await h.upload(cli, await buildSimple([['0412-1234567', 'Hola']]))).json();
+    await waitDone(cli, created.id);
+    // createdAt lo pone la base de datos con su reloj: se retrocede ahí para simular el paso del tiempo.
+    const ago = (hours: number) => new Date(h.ctx.now().getTime() - hours * 3600_000);
+    await h.ctx.db
+      .update(shipments)
+      .set({ createdAt: ago(23) })
+      .where(eq(shipments.id, created.id));
+    await runSchedulerTick(h.ctx);
+    expect((await h.request(cli, 'GET', '/api/shipments')).json()).toHaveLength(1);
+    await h.ctx.db
+      .update(shipments)
+      .set({ createdAt: ago(25) })
+      .where(eq(shipments.id, created.id));
+    await runSchedulerTick(h.ctx);
+    expect((await h.request(cli, 'GET', '/api/shipments')).json()).toHaveLength(0);
+  });
+
   it('solo el admin Dinama administra las frases prohibidas', async () => {
     expect((await h.request(cli, 'GET', '/api/admin/forbidden-phrases')).statusCode).toBe(403);
     const id = (
@@ -393,6 +428,12 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
         .from(ledgerEntries)
         .where(eq(ledgerEntries.type, 'refund'));
       expect(refunds.length).toBeGreaterThan(0);
+      // La lista informa lo devuelto para mostrar el costo neto.
+      const row = (await h.request(cli, 'GET', '/api/shipments'))
+        .json()
+        .find((x: { id: number }) => x.id === s.id);
+      expect(row.refundedBs).toBe(s.summary.costBs);
+      expect(row.billedBs).toBe(s.summary.costBs);
     });
 
     it('no confirma si la empresa está inactiva y no toca envíos de otra empresa', async () => {

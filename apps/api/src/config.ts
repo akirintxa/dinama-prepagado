@@ -4,6 +4,8 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().default('redis://127.0.0.1:6379'),
   PORT: z.coerce.number().default(3000),
+  /** `production` oculta la advertencia de "Dinama real"; en cualquier otro ambiente se muestra si no se usa el simulador. */
+  APP_ENV: z.enum(['dev', 'production']).default('dev'),
   APP_BASE_URL: z.string().default('http://localhost:5173'),
   /** Llave AES-256-GCM (64 caracteres hex) para cifrar las API keys de Dinama. */
   SECRET_ENCRYPTION_KEY: z
@@ -23,6 +25,8 @@ const schema = z.object({
   /** Esperas entre los 3 intentos cuando Dinama no responde (RF-30), en milisegundos. */
   DISPATCH_RETRY_DELAYS_MS: z.string().default('5000,30000'),
   /** Cada cuántos segundos el planificador busca envíos que ya les toca (RF-28). */
+  /** Horas que un envío subido y no confirmado espera antes de descartarse solo (0 = nunca). */
+  READY_EXPIRE_HOURS: z.coerce.number().default(24),
   SCHEDULER_INTERVAL_SECONDS: z.coerce.number().default(30),
   /** Cada cuántas horas se sincronizan las bajas (opt-out) con Dinama; 0 apaga la sincronización automática. */
   OPTOUT_SYNC_INTERVAL_HOURS: z.coerce.number().default(24),

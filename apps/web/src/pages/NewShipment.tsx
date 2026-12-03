@@ -11,7 +11,14 @@ import {
   type ShipmentSummary,
 } from '../api';
 import { useMe } from '../auth';
-import { fmtBs, fmtDateTime, fmtInt, INVALID_REASON_LABEL, OPERATOR_LABEL } from '../format';
+import {
+  fmtBs,
+  fmtDateTime,
+  fmtInt,
+  INVALID_REASON_LABEL,
+  OPERATOR_LABEL,
+  plural,
+} from '../format';
 import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Pill, useAction } from '../ui';
 
 export function NewShipment() {
@@ -218,8 +225,10 @@ function Review({
   inactive: boolean;
   onReset: () => void;
 }) {
+  const { data: me } = useMe();
   const [includeDup, setIncludeDup] = useState(false);
   const [accept, setAccept] = useState(false);
+  const [acceptReal, setAcceptReal] = useState(false);
   const [later, setLater] = useState(false);
   const [when, setWhen] = useState('');
   const balance = useQuery({ queryKey: ['balance'], queryFn: () => get<Balance>('/api/balance') });
@@ -240,6 +249,7 @@ function Review({
     !inactive &&
     sum.valid + (includeDup ? sum.duplicates : 0) > 0 &&
     (!needsAccept || accept) &&
+    (!me?.warnRealDinama || acceptReal) &&
     (!later || when !== '') &&
     cost.sufficient;
   // Qué falta para habilitar el botón, para decírselo al usuario en la barra de acciones.
@@ -263,7 +273,7 @@ function Review({
           <div className="card kpi">
             <div className="l">Mensajes válidos</div>
             <div className="v num">{fmtInt(sum.valid)}</div>
-            <div className="s">{fmtInt(sum.totalSegments)} segmentos</div>
+            <div className="s">{plural(sum.totalSegments, 'segmento', 'segmentos')}</div>
           </div>
           <div className="card kpi">
             <div className="l">Inválidos</div>
@@ -293,9 +303,15 @@ function Review({
         </div>
         {!cost.sufficient && (
           <div className="err">
-            El saldo no alcanza para este envío: faltan {fmtBs(cost.shortfallBs)} (≈{' '}
-            {fmtInt(cost.shortfallSegments)} segmentos). Pida una recarga a Dinama y suba el archivo
-            de nuevo.
+            {cost.shortfallBs ? (
+              <>
+                El saldo no alcanza para este envío: faltan {fmtBs(cost.shortfallBs)} (≈{' '}
+                {plural(cost.shortfallSegments, 'segmento', 'segmentos')}).
+              </>
+            ) : (
+              <>Tu empresa todavía no tiene saldo para este envío (aún no hay recargas).</>
+            )}{' '}
+            Pida una recarga a Dinama y suba el archivo de nuevo.
           </div>
         )}
         {sum.duplicates > 0 && (
@@ -323,6 +339,20 @@ function Review({
               especiales (se envían en Unicode, 70 caracteres por segmento) y se cobra por segmento.
             </span>
           </label>
+        )}
+        {me?.warnRealDinama && (
+          <div className="warn-box">
+            <b>Ambiente conectado a Dinama real.</b> Si confirmas, los mensajes se envían a los
+            teléfonos del archivo y se cobran.
+            <label className="chk">
+              <input
+                type="checkbox"
+                checked={acceptReal}
+                onChange={(e) => setAcceptReal(e.target.checked)}
+              />{' '}
+              Entiendo que se enviará a números reales.
+            </label>
+          </div>
         )}
         <div className="stack">
           <label className="chk">

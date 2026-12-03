@@ -47,6 +47,8 @@ export interface Me {
   name: string;
   role: Role;
   company: { id: number; name: string; active: boolean; maxUsers: number } | null;
+  /** Fuera de producción y apuntando a Dinama real (no al simulador): los envíos son de verdad. */
+  warnRealDinama?: boolean;
 }
 
 export interface Balance {
@@ -169,7 +171,8 @@ export type ShipmentStatus =
   | 'scheduled'
   | 'processing'
   | 'sent'
-  | 'suspended';
+  | 'suspended'
+  | 'discarded';
 
 export interface ShipmentSummary {
   templateType: string;
@@ -237,6 +240,8 @@ export interface Shipment {
 export interface ShipmentListRow extends Omit<Shipment, 'summary'> {
   responsible: string;
   counts: { valid: number | null; segments: number | null };
+  /** Lo que ya se devolvió al saldo de este envío. */
+  refundedBs?: string;
 }
 
 /** Sube un archivo como multipart/form-data (sin Content-Type: el navegador pone el boundary). */

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import { badRequest } from '../errors.js';
 import { parse, requireCompanyId, requireUser } from '../http.js';
-import { cancelShipment, confirmShipment } from '../services/shipmentBilling.js';
+import { cancelShipment, confirmShipment, discardShipment } from '../services/shipmentBilling.js';
 import {
   createShipment,
   deliveryCounts,
@@ -101,6 +101,13 @@ export const shipmentRoutes =
         ip: req.ip,
         ...body,
       });
+    });
+
+    app.post('/api/shipments/:id/discard', async (req) => {
+      const companyId = requireCompanyId(req);
+      const user = requireUser(req);
+      const { id } = parse(idParam, req.params);
+      return discardShipment(ctx, { companyId, userId: user.id, shipmentId: id, ip: req.ip });
     });
 
     app.post('/api/shipments/:id/cancel', async (req) => {

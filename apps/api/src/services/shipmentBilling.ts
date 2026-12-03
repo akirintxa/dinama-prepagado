@@ -7,7 +7,7 @@ import {
   shipmentAllocations,
   shipments,
 } from '@dinama/db';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { audit } from './audit.js';
@@ -248,6 +248,50 @@ export async function cancelShipment(
     data: refunded,
   });
   return { shipmentId: input.shipmentId, ...refunded };
+}
+
+/** El cliente descarta un envío que subió y no va a confirmar (o que falló). No hay cobro que devolver. */
+export async function discardShipment(
+  ctx: AppContext,
+  input: { companyId: number; userId: number; shipmentId: number; ip?: string },
+) {
+  const [shipment] = await ctx.db
+    .select()
+    .from(shipments)
+    .where(and(eq(shipments.id, input.shipmentId), eq(shipments.companyId, input.companyId)));
+  if (!shipment) throw notFound('Envío no encontrado');
+  const res = await ctx.db
+    .update(shipments)
+    .set({ status: 'discarded' })
+    .where(
+      and(
+        eq(shipments.id, shipment.id),
+        inArray(shipments.status, ['ready', 'failed', 'rejected']),
+      ),
+    );
+  if (res[0].affectedRows !== 1)
+    throw conflict('Solo se pueden descartar envíos que no se han confirmado', 'cannot_discard');
+  await audit(ctx, {
+    userId: input.userId,
+    ip: input.ip,
+    action: 'shipment.discard',
+    entity: 'shipment',
+    entityId: shipment.id,
+    data: { from: shipment.status },
+  });
+  return { shipmentId: shipment.id };
+}
+
+/** Descarta solos los envíos "listos para confirmar" que llevan demasiado tiempo sin confirmarse. */
+export async function expireStaleShipments(ctx: AppContext): Promise<number> {
+  const hours = ctx.config.READY_EXPIRE_HOURS;
+  if (hours <= 0) return 0;
+  const cutoff = new Date(ctx.now().getTime() - hours * 3600_000);
+  const res = await ctx.db
+    .update(shipments)
+    .set({ status: 'discarded' })
+    .where(and(eq(shipments.status, 'ready'), lt(shipments.createdAt, cutoff)));
+  return res[0].affectedRows;
 }
 
 /** Costo ya debitado de los envíos agendados que todavía no salieron (RF-12). */

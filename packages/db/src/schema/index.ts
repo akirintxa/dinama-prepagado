@@ -248,6 +248,7 @@ export const shipments = mysqlTable(
       'processing',
       'sent',
       'suspended',
+      'discarded',
     ])
       .notNull()
       .default('validating'),

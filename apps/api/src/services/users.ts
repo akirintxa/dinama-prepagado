@@ -63,6 +63,34 @@ export async function issueToken(
   }
 }
 
+/** Avisa por correo que la contraseña cambió. Nunca incluye la contraseña; si el correo falla no afecta el cambio. */
+export async function notifyPasswordChanged(
+  ctx: AppContext,
+  userId: number,
+  how: 'change' | 'reset',
+): Promise<void> {
+  const [user] = await ctx.db.select().from(users).where(eq(users.id, userId));
+  if (!user) return;
+  const when = new Intl.DateTimeFormat('es-VE', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'America/Caracas',
+  }).format(ctx.now());
+  const via =
+    how === 'reset' ? 'mediante el enlace de recuperación' : 'desde la pantalla Mi cuenta';
+  try {
+    await ctx.mailer.send({
+      to: user.email,
+      subject: 'Su contraseña del portal Dinama fue cambiada',
+      text:
+        `Hola ${user.name}, la contraseña de su acceso al portal prepago de SMS de Dinama se cambió el ${when} (hora de Venezuela), ${via}.\n\n` +
+        `Si fue usted, no tiene que hacer nada. Si no fue usted, recupere su acceso desde "Olvidé mi contraseña" y escriba a ${ctx.config.SUPPORT_EMAIL}.`,
+    });
+  } catch (err) {
+    ctx.logError?.(err, 'No se pudo enviar el aviso de cambio de contraseña');
+  }
+}
+
 /** Usuarios activos de la empresa, incluido el admin de empresa (S2). */
 export async function activeUserCount(
   ctx: Pick<AppContext, 'db'>,
@@ -84,7 +112,7 @@ async function assertSeat(ctx: AppContext, companyId: number): Promise<void> {
         ? 'Es el máximo que admite el portal.'
         : 'Solo el admin Dinama puede aumentarlo (hasta 3).';
     throw conflict(
-      `La empresa alcanzó su máximo de ${company.maxUsers} usuarios activos. ${hint}`,
+      `La empresa alcanzó su máximo de ${company.maxUsers} ${company.maxUsers === 1 ? 'usuario activo' : 'usuarios activos'}. ${hint}`,
       'max_users_reached',
     );
   }
@@ -178,4 +206,6 @@ export async function setPasswordWithToken(
     entity: 'user',
     entityId: row.userId,
   });
+  // La primera contraseña de una invitación no se avisa: la persona acaba de recibir ese correo.
+  if (row.purpose === 'reset') await notifyPasswordChanged(ctx, row.userId, 'reset');
 }
