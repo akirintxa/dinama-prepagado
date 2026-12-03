@@ -8,7 +8,7 @@ import {
   type OptoutList,
   type OptoutSyncResult,
 } from '../api';
-import { fmtDateTime, fmtInt } from '../format';
+import { fmtDateTime, fmtInt, plural } from '../format';
 import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
 
 const TABS = ['lista', 'agregar', 'carga', 'dinama'] as const;
@@ -333,9 +333,9 @@ export function AdminBlacklist() {
           {syncResult && selected && (
             <div className="okmsg">
               <p>
-                {selected.name}: Dinama informó {fmtInt(syncResult.fetched)} bajas. Nuevas:{' '}
-                {fmtInt(syncResult.added)} · Reactivadas: {fmtInt(syncResult.reactivated)} · Se
-                ignoraron: {fmtInt(syncResult.skipped)}.
+                {selected.name}: Dinama informó {plural(syncResult.fetched, 'baja', 'bajas')}.
+                Nuevas: {fmtInt(syncResult.added)} · Reactivadas: {fmtInt(syncResult.reactivated)} ·
+                Se ignoraron: {fmtInt(syncResult.skipped)}.
               </p>
               {syncResult.truncated && (
                 <p className="warn-box">

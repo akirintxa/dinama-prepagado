@@ -11,7 +11,14 @@ import {
   type ShipmentSummary,
 } from '../api';
 import { useMe } from '../auth';
-import { fmtBs, fmtDateTime, fmtInt, INVALID_REASON_LABEL, OPERATOR_LABEL } from '../format';
+import {
+  fmtBs,
+  fmtDateTime,
+  fmtInt,
+  INVALID_REASON_LABEL,
+  OPERATOR_LABEL,
+  plural,
+} from '../format';
 import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Pill, useAction } from '../ui';
 
 export function NewShipment() {
@@ -266,7 +273,7 @@ function Review({
           <div className="card kpi">
             <div className="l">Mensajes válidos</div>
             <div className="v num">{fmtInt(sum.valid)}</div>
-            <div className="s">{fmtInt(sum.totalSegments)} segmentos</div>
+            <div className="s">{plural(sum.totalSegments, 'segmento', 'segmentos')}</div>
           </div>
           <div className="card kpi">
             <div className="l">Inválidos</div>
@@ -297,8 +304,8 @@ function Review({
         {!cost.sufficient && (
           <div className="err">
             El saldo no alcanza para este envío: faltan {fmtBs(cost.shortfallBs)} (≈{' '}
-            {fmtInt(cost.shortfallSegments)} segmentos). Pida una recarga a Dinama y suba el archivo
-            de nuevo.
+            {plural(cost.shortfallSegments, 'segmento', 'segmentos')}). Pida una recarga a Dinama y
+            suba el archivo de nuevo.
           </div>
         )}
         {sum.duplicates > 0 && (

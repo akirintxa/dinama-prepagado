@@ -123,7 +123,7 @@ export async function syncCompanyOptOuts(
   const truncated = res.total >= MAX_USERS_PER_CALL;
   if (truncated)
     ctx.logError?.(
-      new Error(`Dinama devolvió ${res.total} bajas`),
+      new Error(`Dinama devolvió ${res.total} ${res.total === 1 ? 'baja' : 'bajas'}`),
       `Las bajas de la empresa ${company.id} llegaron al tope de ${MAX_USERS_PER_CALL} por llamada; pueden faltar`,
     );
   await audit(ctx, {

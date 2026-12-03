@@ -303,11 +303,11 @@ async function finishShipment(
   const reasons: string[] = [];
   if (failedMessages > 0)
     reasons.push(
-      `Error de despacho: ${failedMessages} mensajes no salieron y su costo fue devuelto. ${r.failures[0]!.detail}`,
+      `Error de despacho: ${failedMessages} ${failedMessages === 1 ? 'mensaje no salió' : 'mensajes no salieron'} y su costo fue devuelto. ${r.failures[0]!.detail}`,
     );
   if (r.blockedMessages > 0)
     reasons.push(
-      `${r.blockedMessages} mensajes no salieron porque el número pidió no recibir mensajes (lista negra); su costo fue devuelto.`,
+      `${r.blockedMessages} ${r.blockedMessages === 1 ? 'mensaje no salió porque su número pidió' : 'mensajes no salieron porque sus números pidieron'} no recibir mensajes (lista negra); su costo fue devuelto.`,
     );
   const errorMessage = reasons.length === 0 ? null : reasons.join(' ').slice(0, 500);
   await ctx.db.update(shipments).set({ status, errorMessage }).where(eq(shipments.id, shipment.id));
@@ -328,11 +328,11 @@ async function finishShipment(
       to: ctx.config.SUPPORT_EMAIL,
       subject: `Error de despacho del envío ${shipment.externalRef}`,
       text:
-        `Envío ${shipment.externalRef} (empresa ${shipment.companyId}): ${failedMessages} mensajes no salieron y se devolvió su costo.\n` +
+        `Envío ${shipment.externalRef} (empresa ${shipment.companyId}): ${failedMessages} ${failedMessages === 1 ? 'mensaje no salió' : 'mensajes no salieron'} y se devolvió su costo.\n` +
         r.failures
           .map(
             (f) =>
-              `  Bloque ${f.blockNo}: ${f.messages} mensajes. ${f.detail}${f.diagnostic ? ` — respuesta: ${f.diagnostic}` : ''}`,
+              `  Bloque ${f.blockNo}: ${f.messages} ${f.messages === 1 ? 'mensaje' : 'mensajes'}. ${f.detail}${f.diagnostic ? ` — respuesta: ${f.diagnostic}` : ''}`,
           )
           .join('\n') +
         '\n',

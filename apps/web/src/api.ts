@@ -240,6 +240,8 @@ export interface Shipment {
 export interface ShipmentListRow extends Omit<Shipment, 'summary'> {
   responsible: string;
   counts: { valid: number | null; segments: number | null };
+  /** Lo que ya se devolvió al saldo de este envío. */
+  refundedBs?: string;
 }
 
 /** Sube un archivo como multipart/form-data (sin Content-Type: el navegador pone el boundary). */

@@ -80,3 +80,7 @@ export const INVALID_REASON_LABEL: Record<string, string> = {
   bad_prefix: 'Prefijo de operadora no reconocido',
   no_message: 'Sin mensaje',
 };
+
+/** "1 segmento" / "2 segmentos". */
+export const plural = (n: number, one: string, many: string) =>
+  `${fmtInt(n)} ${n === 1 ? one : many}`;

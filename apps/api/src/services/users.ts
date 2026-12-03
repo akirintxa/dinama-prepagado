@@ -112,7 +112,7 @@ async function assertSeat(ctx: AppContext, companyId: number): Promise<void> {
         ? 'Es el máximo que admite el portal.'
         : 'Solo el admin Dinama puede aumentarlo (hasta 3).';
     throw conflict(
-      `La empresa alcanzó su máximo de ${company.maxUsers} usuarios activos. ${hint}`,
+      `La empresa alcanzó su máximo de ${company.maxUsers} ${company.maxUsers === 1 ? 'usuario activo' : 'usuarios activos'}. ${hint}`,
       'max_users_reached',
     );
   }

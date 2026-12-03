@@ -428,6 +428,12 @@ describe.skipIf(!process.env.DATABASE_URL)('API de envíos: cargar y validar (re
         .from(ledgerEntries)
         .where(eq(ledgerEntries.type, 'refund'));
       expect(refunds.length).toBeGreaterThan(0);
+      // La lista informa lo devuelto para mostrar el costo neto.
+      const row = (await h.request(cli, 'GET', '/api/shipments'))
+        .json()
+        .find((x: { id: number }) => x.id === s.id);
+      expect(row.refundedBs).toBe(s.summary.costBs);
+      expect(row.billedBs).toBe(s.summary.costBs);
     });
 
     it('no confirma si la empresa está inactiva y no toca envíos de otra empresa', async () => {
