@@ -22,14 +22,16 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 
 ## Bugs
 
-| ID     | Título                                                                                                                                 | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
-| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                                 | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
-| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte        | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
-| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye | S3 Media  | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
-| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                       | S4 Baja   | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
-| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")  | S2 Alta   | Abierto | PR 103                                                                     | 2026-12-02 |                    |
-| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                 | S4 Baja   | Abierto | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
+| ID     | Título                                                                                                                                          | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
+| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                                          | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
+| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte                 | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
+| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye          | S3 Media  | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                                | S4 Baja   | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")           | S2 Alta   | Abierto | PR 103                                                                     | 2026-12-02 |                    |
+| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                          | S4 Baja   | Abierto | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
+| QA-007 | En Lista negra > Agregar se apilan dos barras fijas (Agregar número y Cargar lista) y la carga masiva usa la empresa elegida en la otra tarjeta | S3 Media  | Abierto | PR 104                                                                     | 2026-12-02 |                    |
+| QA-008 | En Lista negra el buscador no encuentra números escritos en formato local (0414…) y un texto sin dígitos lista todo                             | S3 Media  | Abierto | PR 104                                                                     | 2026-12-02 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -216,3 +218,24 @@ Probado en el navegador con cliente administrador, cliente usuario y administrad
 - OK: Usuarios con lista y Agregar usuario; la barra Cancelar/Crear usuario está apagada sin cambios y se activa al escribir; correo repetido y límite de 3 usuarios dan mensajes claros; Cancelar limpia el formulario. La ficha de empresa muestra la misma lista en su pestaña Usuarios.
 - OK: Empresas con lista y Nueva empresa; "Crear empresa" se activa al llenar los datos, lleva a la ficha nueva y un RIF repetido da "Ya existe una empresa con ese RIF".
 - Observaciones (S4): el cliente usuario que entra por dirección a /usuarios ve las pestañas "Usuarios 0 / Agregar usuario" junto al mensaje de falta de permiso (el menú sí oculta la opción); con 3 de 3 usuarios el mensaje dice "Solo el admin Dinama puede aumentarlo (hasta 3)", que confunde porque ya está en el tope; tras crear un usuario la pantalla se queda en "Agregar usuario" en vez de volver a la lista.
+
+## Ronda 2026-12-02 (PR 107: pulido de Usuarios)
+
+Probado en el navegador. **Sin bugs nuevos; las tres observaciones del PR 105 quedan resueltas.**
+
+- OK: el cliente usuario sin permiso ve solo el aviso, sin pestañas.
+- OK: con 3 de 3 usuarios el texto dice "Es el máximo que admite el portal".
+- OK: al crear un usuario se vuelve a la lista y sale "Usuario creado e invitación enviada" (se cierra solo a los pocos segundos).
+- Observaciones (S4): al intentar crear un 4.º usuario el error sigue diciendo "Solo el admin Dinama puede aumentarlo (hasta 3)", que contradice el texto nuevo; y el contador de la pestaña "Usuarios" cuenta también a los desactivados (4 en la lista con 3 activos), lo que puede confundir.
+
+## Ronda 2026-12-02 (PR 104: pantalla admin de Lista negra)
+
+Probado con la API y el navegador (administrador Dinama). **Bugs nuevos: QA-007 y QA-008.**
+
+- OK: listar con filtro por empresa y "Mostrar también los que ya se quitaron"; agregar un número (acepta 0414…, +58 y 58414…, los tres dan el mismo número y el repetido da "Ese número ya está en la lista negra"); fijo y teléfono corto dan error claro; quitar con confirmación en la fila ("Sí, quitar / No"), queda con fecha de retiro y se puede volver a agregar; el cliente recibe 403 en todas las rutas.
+- OK: carga inicial: uno por línea, coma o punto y coma, con espacios y guiones; junta repetidos y muestra "Agregados / Reactivados / Ya estaban / Inválidos" y cuáles no se pudieron leer.
+- OK: pestaña Sincronizar con Dinama: "Dinama informó 5 bajas. Nuevas: 0 · Reactivadas: 0 · Se ignoraron: 1."
+- OK: un número agregado a mano queda fuera del cobro y del envío al revisar un archivo (aparece como lista negra).
+- QA-007: la pestaña Agregar muestra dos barras fijas una sobre otra, cada una con su Cancelar. La carga masiva no tiene selector de empresa propio: usa el de la tarjeta de arriba ("Agregar un número"), y no se entiende a qué empresa se aplica.
+- QA-008: buscar `0414123` da 0 resultados y `4141230010` da 1; solo funciona con el número tal como se guarda (58414…). Buscar `abc` devuelve toda la lista.
+- Observación (S4): al elegir empresa en Agregar el botón "Agregar número" se activa aunque el teléfono esté vacío (el error lo da el servidor).
