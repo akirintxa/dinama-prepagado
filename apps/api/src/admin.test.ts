@@ -278,10 +278,12 @@ describe.skipIf(!process.env.DATABASE_URL)('API admin y cliente (rebanada A)', (
         rate: '52.1234',
         source: 'auto',
         rateDate: '2026-12-02',
+        created: true,
       });
       h.fetchResult.value = { promedio: 99 }; // no debe volver a consultar
       const second = await post(admin, '/api/admin/bcv/sync', {});
       expect(second.json().rate).toBe('52.1234');
+      expect(second.json().created).toBe(false);
     });
 
     it('si la fuente falla no inventa una tasa: avisa, queda "stale" y se carga a mano con motivo', async () => {

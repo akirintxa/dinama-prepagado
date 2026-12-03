@@ -11,7 +11,7 @@ import {
   type Tariffs,
 } from '../api';
 import { decInput, decText, fmtBs, fmtDate, fmtInt, fmtUsd, OPERATOR_LABEL } from '../format';
-import { ActionBar, ErrorBox, Field, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
+import { ActionBar, ErrorBox, Field, OkMsg, PageHead, Pill, Tabs, useAction, useTab } from '../ui';
 
 const OPS = ['digitel', 'movistar', 'movilnet'] as const;
 
@@ -19,7 +19,20 @@ function BcvCard() {
   const bcv = useQuery({ queryKey: ['bcv'], queryFn: () => get<BcvStatus>('/api/admin/bcv') });
   const [manual, setManual] = useState({ date: '', rate: '', reason: '' });
   const refresh = [['bcv'], ['operator-cost'], ['products']];
-  const sync = useAction(() => post('/api/admin/bcv/sync'), refresh);
+  const sync = useAction(
+    () =>
+      post<{ rate: string; rateDate: string; source: string; created: boolean }>(
+        '/api/admin/bcv/sync',
+      ),
+    refresh,
+    (r) => setSynced(r),
+  );
+  const [synced, setSynced] = useState<{
+    rate: string;
+    rateDate: string;
+    source: string;
+    created: boolean;
+  } | null>(null);
   const save = useAction(
     () => post('/api/admin/bcv', { ...manual, rate: decText(manual.rate) }),
     refresh,
@@ -52,6 +65,11 @@ function BcvCard() {
         </button>
       </div>
       <ErrorBox error={bcv.error ?? sync.error} />
+      <OkMsg show={sync.isSuccess && synced !== null} when={sync.submittedAt}>
+        {synced?.created
+          ? `Tasa actualizada: ${Number(synced.rate).toLocaleString('es-VE', { minimumFractionDigits: 4 })} Bs por USD.`
+          : `Ya tienes la tasa de hoy (${Number(synced?.rate).toLocaleString('es-VE', { minimumFractionDigits: 4 })}, ${synced?.source === 'manual' ? 'cargada a mano' : 'automática'}); no hace falta consultar de nuevo.`}
+      </OkMsg>
       <form
         id="bcv-form"
         className="stack"
