@@ -22,17 +22,18 @@ Registro de bugs encontrados al probar cada entrega (PR mergeado a `main`) como 
 
 ## Bugs
 
-| ID     | Título                                                                                                                                          | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
-| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                                          | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
-| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte                 | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
-| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye          | S3 Media  | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
-| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                                | S4 Baja   | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
-| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")           | S2 Alta   | Cerrado | PR 103                                                                     | 2026-12-02 |                    |
-| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                          | S4 Baja   | Cerrado | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
-| QA-007 | En Lista negra > Agregar se apilan dos barras fijas (Agregar número y Cargar lista) y la carga masiva usa la empresa elegida en la otra tarjeta | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
-| QA-008 | En Lista negra el buscador no encuentra números escritos en formato local (0414…) y un texto sin dígitos lista todo                             | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
-| QA-009 | La migración 0006 (índice único de referencia de recarga) falla sin explicación si ya hay referencias repetidas; quedó la base sin migrar       | S3 Media  | Cerrado | PR 109                                                                     | 2026-12-03 |                    |
+| ID     | Título                                                                                                                                                             | Severidad | Estado  | Entrega (PR)                                                               | Reporte    | Verificado en      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------- | -------------------------------------------------------------------------- | ---------- | ------------------ |
+| QA-001 | Las fechas de creación (`created_at`/`updated_at`) salen 4 horas antes de la hora real                                                                             | S3 Media  | Cerrado | Desde la rebanada A (visible en B4, columna "Cargado"); corregido en PR 95 | 2026-12-02 | 2026-12-02 (PR 95) |
+| QA-002 | Con un error HTTP de Dinama de cuerpo largo el envío queda "En proceso" para siempre, sin devolver el costo ni avisar a soporte                                    | S2 Alta   | Cerrado | PR 97; corregido en PR 99                                                  | 2026-12-02 | 2026-12-02 (PR 99) |
+| QA-003 | En Nuevo envío, al marcar "Incluir también los duplicados" el costo y el saldo después no cambian, aunque el cobro real sí los incluye                             | S3 Media  | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-004 | El formulario de la empresa muestra el nombre interno del campo en el error ("overdraftLimitBs: Monto inválido")                                                   | S4 Baja   | Cerrado | PR 101                                                                     | 2026-12-02 |                    |
+| QA-005 | Dos recargas simultáneas con la misma referencia se acreditan las dos (no hay índice único; la revisión es "buscar y luego insertar")                              | S2 Alta   | Cerrado | PR 103                                                                     | 2026-12-02 |                    |
+| QA-006 | Tras guardar la clave API, el campo sigue lleno y la barra sigue diciendo "Tienes cambios sin guardar"                                                             | S4 Baja   | Cerrado | PR 101 (visto en PR 103)                                                   | 2026-12-02 |                    |
+| QA-007 | En Lista negra > Agregar se apilan dos barras fijas (Agregar número y Cargar lista) y la carga masiva usa la empresa elegida en la otra tarjeta                    | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
+| QA-008 | En Lista negra el buscador no encuentra números escritos en formato local (0414…) y un texto sin dígitos lista todo                                                | S3 Media  | Cerrado | PR 104                                                                     | 2026-12-02 |                    |
+| QA-009 | La migración 0006 (índice único de referencia de recarga) falla sin explicación si ya hay referencias repetidas; quedó la base sin migrar                          | S3 Media  | Cerrado | PR 109                                                                     | 2026-12-03 |                    |
+| QA-010 | Con la advertencia de Dinama real, "Confirmar y enviar" queda apagado hasta marcar "Entiendo que se enviará a números reales", pero la barra no dice que falta eso | S3 Media  | Abierto | PR 116 (con PR 115)                                                        | 2026-12-03 |                    |
 
 Formato de cada detalle (debajo de la tabla): pasos para reproducir, resultado esperado, resultado obtenido, cuenta usada, historial de estados con fecha.
 
@@ -281,3 +282,24 @@ Probado en el navegador y con la API. **Sin bugs nuevos.**
 - OK: Tarifas se carga bien y los avisos de confirmación ya usan un diálogo propio (Borrar empresa: diálogo con Cancelar, se cierra con Esc, no sale ningún `window.confirm`).
 - No probado: el aviso de éxito de "Consultar tasa de hoy", porque el entorno de pruebas no tiene salida a internet y la consulta falla con "No se pudo obtener la tasa" (el mensaje de error sí es claro).
 - Observaciones (S4): al cambiar el estado de un archivo rechazado no sale ningún aviso y, con el filtro "Pendiente", la fila desaparece de la lista sin explicación.
+
+## Ronda 2026-12-03 (PR 116: ajustes para la entrega, y revisión del paquete demo del PR 118)
+
+Probado con la API y el navegador. **Bug nuevo: QA-010.**
+
+### PR 116
+
+- OK: correo de aviso al cambiar la contraseña desde Mi cuenta y al recuperarla; no se envía con la primera clave de una invitación; el texto no trae la clave y dice cuándo y desde dónde se cambió. Clave actual incorrecta da 401.
+- OK: Descartar envío: un envío listo se descarta con confirmación ("Desaparece de la lista. No se había cobrado nada."), uno ya confirmado o ya descartado da 409, uno de otra empresa da 404; los descartados salen de la lista y no se pueden confirmar.
+- OK: la lista de Mis envíos trae el costo y lo devuelto por envío (por ejemplo, un envío cancelado con Bs 1,80 devueltos); la tabla quedó más compacta.
+- OK: con una Dinama que no es el simulador aparece la banda "Estás conectado a Dinama REAL…" y una casilla de aceptación en Nuevo envío; con el simulador no aparece nada.
+- OK: `seed:dev` ya no pisa la API key ni el serviceSID de la empresa; con `SEED_RESET_COMPANY=1` sí los restablece.
+- No probado: la expiración automática a 24 horas de los envíos sin confirmar (requiere esperar o mover fechas en la base).
+- QA-010: con Dinama real, el botón Confirmar queda apagado hasta marcar "Entiendo que se enviará a números reales", pero la barra de acciones (que desde el PR 115 dice qué falta) no muestra ningún mensaje en ese caso.
+- Observación (S4): desactivar un usuario desde la ficha de empresa no pide confirmación (se puede revertir).
+
+### PR 118: paquete demo (revisión posible sin Docker ni internet)
+
+- OK: `seed:demo-data` sobre una base nueva deja la tasa de ejemplo y 1 saldo inicial (Bolsa 15.000 SMS, referencia DEMO-0001); una segunda corrida no duplica nada.
+- OK: el compose usa nombres y comandos que existen (`@dinama/sim`, `pnpm seed:demo-data`, `/health`); el README cubre pasos, cuentas, puertos, Dinama real y comandos; `demo/.env.example` existe.
+- No probado: arrancar el compose completo y descargar la imagen, porque el entorno de pruebas no puede llegar a ghcr.io. El workflow "Publicar imagen" todavía no tiene ninguna ejecución: hasta que se corra y el paquete se deje público, `docker compose up` no va a encontrar la imagen.
