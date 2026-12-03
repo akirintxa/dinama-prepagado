@@ -242,6 +242,18 @@ function Review({
     (!needsAccept || accept) &&
     (!later || when !== '') &&
     cost.sufficient;
+  // Qué falta para habilitar el botón, para decírselo al usuario en la barra de acciones.
+  const missing = inactive
+    ? 'La empresa está inactiva y no puede enviar.'
+    : sum.valid + (includeDup ? sum.duplicates : 0) === 0
+      ? 'No hay mensajes válidos para enviar.'
+      : needsAccept && !accept
+        ? 'Para confirmar, marca la casilla de aceptación del cobro por segmentos.'
+        : later && when === ''
+          ? 'Elige la fecha y la hora para agendar.'
+          : !cost.sufficient
+            ? 'El saldo no alcanza para este envío.'
+            : undefined;
 
   return (
     <div className="stack">
@@ -299,10 +311,17 @@ function Review({
           </label>
         )}
         {needsAccept && (
-          <label className="chk">
-            <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />{' '}
-            Entiendo que algunos mensajes superan un segmento o llevan tildes o caracteres
-            especiales (se envían en Unicode, 70 caracteres por segmento) y se cobra por segmento.
+          <label className={`accept-box${accept ? ' ok' : ''}`}>
+            <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+            <span>
+              <b>
+                {accept
+                  ? 'Cobro por segmentos aceptado'
+                  : 'Requerido: acepta el cobro por segmentos'}
+              </b>
+              Entiendo que algunos mensajes superan un segmento o llevan tildes o caracteres
+              especiales (se envían en Unicode, 70 caracteres por segmento) y se cobra por segmento.
+            </span>
           </label>
         )}
         <div className="stack">
@@ -329,6 +348,7 @@ function Review({
           okDisabled={!canConfirm || confirm.isPending}
           cancelDisabled={false}
           onCancel={onReset}
+          message={missing}
         />
       </section>
 
