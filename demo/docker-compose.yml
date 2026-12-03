@@ -1,0 +1,119 @@
+# Paquete de DEMOSTRACIÓN para probar el portal en tu computador. No es para producción.
+# Uso: docker compose up -d   (desde esta carpeta; ver README.md)
+# Por defecto los envíos salen contra un simulador de Dinama: no se manda ningún SMS real.
+name: dinama-demo
+
+x-app-image: &app-image ghcr.io/akirintxa/dinama-prepagado:${DINAMA_TAG:-latest}
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: demo_root_pw
+      MYSQL_DATABASE: dinama_demo
+      MYSQL_USER: dinama
+      MYSQL_PASSWORD: demo_pw
+      TZ: UTC
+    command:
+      - '--character-set-server=utf8mb4'
+      - '--collation-server=utf8mb4_0900_ai_ci'
+      - '--log-bin-trust-function-creators=1'
+      - '--default-time-zone=+00:00'
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -pdemo_root_pw --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Bandeja de correos de la demo (invitaciones, recuperación de clave): http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8025/livez']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: *app-image
+    restart: unless-stopped
+    working_dir: /app
+    command: sh -c 'pnpm db:migrate && pnpm seed:dev && pnpm seed:demo-data && pnpm --filter @dinama/api start'
+    environment:
+      DATABASE_URL: mysql://dinama:demo_pw@mysql:3306/dinama_demo
+      REDIS_URL: redis://redis:6379
+      # Llave de DEMOSTRACIÓN (no es un secreto): solo cifra datos de esta instalación local.
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:-deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef}
+      APP_BASE_URL: http://localhost:${WEB_PORT:-5173}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      BCV_API_URL: ${BCV_API_URL:-https://ve.dolarapi.com/v1/dolares/oficial}
+      UPLOAD_DIR: /data/uploads
+      # Simulador por defecto. Para probar contra Dinama real, ver "Probar con Dinama real" en el README.
+      DINAMA_API_URL: ${DINAMA_API_URL:-http://dinama-sim:4010}
+      SEED_DEMO: '1'
+      TZ: UTC
+    volumes:
+      - uploads_data:/data/uploads
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+
+  # Simulador de Dinama: acepta los envíos y devuelve los avisos de entrega (un 5 % queda "con error").
+  dinama-sim:
+    image: *app-image
+    restart: unless-stopped
+    working_dir: /app
+    command: pnpm --filter @dinama/sim start
+    environment:
+      PORT: 4010
+      SIM_DLR_DELAY_MS: ${SIM_DLR_DELAY_MS:-3000}
+      SIM_ERROR_RATE: ${SIM_ERROR_RATE:-0.05}
+      SIM_CALLBACK_URL: http://api:3000/webhooks/dinama/demo-webhook-token-0001
+
+  web:
+    image: *app-image
+    restart: unless-stopped
+    working_dir: /app
+    command: pnpm --filter @dinama/web dev --host 0.0.0.0
+    environment:
+      VITE_API_TARGET: http://api:3000
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - '127.0.0.1:${WEB_PORT:-5173}:5173'
+
+volumes:
+  mysql_data:
+  redis_data:
+  uploads_data:

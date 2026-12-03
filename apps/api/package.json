@@ -8,7 +8,8 @@
     "start": "tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json",
     "admin:create": "tsx src/cli/adminCreate.ts",
-    "seed:dev": "tsx src/cli/seedDev.ts"
+    "seed:dev": "tsx src/cli/seedDev.ts",
+    "seed:demo-data": "tsx src/cli/seedDemoData.ts"
   },
   "dependencies": {
     "@dinama/core": "workspace:*",
